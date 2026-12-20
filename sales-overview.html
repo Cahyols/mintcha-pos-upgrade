@@ -141,6 +141,14 @@
 }
 .om .pagination button:hover { border-color: var(--ink); }
 .om .pagination button.active { background: var(--accent); border-color: var(--ink); color: var(--ink); font-weight: 800; }
+.om .pagination { align-items: center; justify-content: space-between; gap: 8px 12px; }
+.om .pagination .page-info { font-family: var(--font-mono); font-size: .78rem; color: var(--ink-2); }
+.om .pagination .page-nav { display: flex; align-items: center; gap: 8px; }
+.om .pagination .page-nav button { min-width: 88px; font-family: var(--font-body); font-size: .76rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.om .pagination .page-nav button:not(:disabled) { border-color: var(--ink); }
+.om .pagination .page-nav button:not(:disabled):hover { background: var(--ink); color: #fff; }
+.om .pagination .page-nav button:disabled { opacity: .4; cursor: not-allowed; }
+.om .pagination .page-current { min-width: 92px; text-align: center; font-family: var(--font-mono); font-size: .82rem; font-weight: 600; }
 
 /* ---------- Modals ---------- */
 .om .modal, .om #receiptModal {
