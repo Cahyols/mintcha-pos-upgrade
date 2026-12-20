@@ -3,498 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="theme-color" content="#173222" />
   <title>Order Management – Mintcha POS</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Shared styles first (sidebar layout, hamburger toggle), then this page's redesign -->
   <link rel="stylesheet" href="css/style.css" />
-  <style>
-    #priceControls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    .admin-tools-label {
-      font-size: .75rem;
-      font-weight: 700;
-      letter-spacing: .04em;
-      text-transform: uppercase;
-      color: #777;
-      margin-right: 2px;
-    }
-
-    .menu-toolbar-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-    .admin-mode-tab {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      border: 1.5px solid #ddd;
-      background: #fafafa;
-      color: #555;
-      padding: 10px 18px;
-      border-radius: 10px;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: background .12s ease, border-color .12s ease, color .12s ease;
-    }
-    .admin-mode-tab:hover { border-color: #00897b; color: #00796b; }
-    .admin-mode-tab.active-mode {
-      background: #00897b;
-      border-color: #00897b;
-      color: #fff;
-    }
-    .admin-mode-tab:disabled { opacity: .5; cursor: not-allowed; }
-
-    .order-container { gap: 1.25rem; }
-    .menu-panel, .cart-panel {
-      padding: 1rem 1.15rem;
-      min-height: 0;
-    }
-    .menu-panel { flex: 3; }
-    .cart-panel { flex: 2; }
-    .menu-title,
-    .cart-panel > h2 {
-      font-size: 1.15rem;
-      margin-bottom: 12px;
-    }
-    .cart-panel > h2 {
-      margin-bottom: 4px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid #eee;
-    }
-
-    .menu-body-layout {
-      display: flex;
-      gap: 16px;
-      align-items: flex-start;
-    }
-
-    .order-type-tabs {
-      display: flex;
-      gap: 8px;
-    }
-    .order-type-tab {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      border: 1.5px solid #ddd;
-      background: #fafafa;
-      color: #555;
-      padding: 10px 20px;
-      border-radius: 10px;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: background .12s ease, border-color .12s ease, color .12s ease;
-    }
-    .order-type-tab .order-type-icon { font-size: 1.1rem; line-height: 1; }
-    .order-type-tab:hover { border-color: #00897b; color: #00796b; }
-    .order-type-tab.active {
-      background: #00897b;
-      border-color: #00897b;
-      color: #fff;
-    }
-
-    .menu-main { flex: 1 1 auto; min-width: 0; }
-
-    .menu-cat-tabs {
-      display: flex;
-      flex-direction: column;
-      flex: 0 0 108px;
-      border-left: 2px solid #eee;
-    }
-    .menu-cat-tab {
-      border: none;
-      border-left: 2px solid transparent;
-      margin-left: -2px;
-      background: transparent;
-      color: #777;
-      padding: 7px 10px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      text-align: left;
-      transition: color .12s ease, border-color .12s ease, background .12s ease;
-    }
-    .menu-cat-tab:hover { color: #00796b; background: #f2f9f8; }
-    .menu-cat-tab.active {
-      border-left-color: #00897b;
-      color: #00796b;
-      background: #e0f2f1;
-      font-weight: 700;
-    }
-    .menu-item { position: relative; }
-
-    .color-dot-btn {
-      position: absolute;
-      top: 6px;
-      right: 6px;
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      border: 1.5px solid rgba(0,0,0,.25);
-      padding: 0;
-      cursor: pointer;
-      z-index: 2;
-    }
-    .color-dot-empty {
-      background: repeating-conic-gradient(#ddd 0% 25%, #fff 0% 50%) 0 / 6px 6px;
-    }
-
-    .color-swatch-popover {
-      position: absolute;
-      top: 26px;
-      right: 6px;
-      display: flex;
-      gap: 4px;
-      background: #fff;
-      border: 1px solid #ddd;
-      border-radius: 8px;
-      padding: 6px;
-      box-shadow: 0 4px 12px rgba(0,0,0,.15);
-      z-index: 10;
-    }
-    .color-swatch {
-      width: 20px;
-      height: 20px;
-      border-radius: 50%;
-      border: 1.5px solid rgba(0,0,0,.15);
-      padding: 0;
-      cursor: pointer;
-    }
-    .color-swatch:hover { transform: scale(1.15); }
-    .color-swatch-clear {
-      background: #fff;
-      color: #999;
-      font-size: .7rem;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .menu-item.draggable-item { cursor: grab; }
-    .menu-item.draggable-item:active { cursor: grabbing; }
-    .menu-item.dragging { opacity: 0.4; }
-    .menu-item.drag-over { outline: 2px dashed #f9a825; outline-offset: 2px; }
-    .drag-handle { cursor: grab; margin-right: 4px; opacity: 0.6; user-select: none; }
-
-    .menu-items { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-    .menu-item {
-      height: 104px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      align-items: flex-start;
-      text-align: left;
-      box-sizing: border-box;
-      transition: background .2s ease, transform .15s ease, box-shadow .15s ease;
-    }
-    .menu-item:not(.draggable-item):hover {
-      transform: translateY(-2px);
-      box-shadow: 0 4px 10px rgba(0,0,0,.08);
-    }
-    .menu-item:focus-visible { outline: 2px solid #00796b; outline-offset: 2px; }
-    .menu-item strong {
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-      font-size: .92rem;
-      line-height: 1.25;
-    }
-    .menu-item .price-tag { font-weight: 700; color: #00796b; font-size: .9rem; }
-    .menu-item .name-input {
-      width: 100%;
-      font-size: .92rem;
-      font-weight: 700;
-      border: 1px solid #ccc;
-      border-radius: 4px;
-      padding: 2px 4px;
-      margin-bottom: 4px;
-      box-sizing: border-box;
-    }
-    .menu-item:has(.price-edit-label) { height: auto; min-height: 104px; padding-bottom: 10px; }
-    .price-edit-label {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      font-size: .7rem;
-      font-weight: 700;
-      color: #777;
-      text-transform: uppercase;
-      letter-spacing: .02em;
-      width: 100%;
-    }
-    .price-edit-label .price-tag { font-size: .88rem; }
-    .price-input-delivery {
-      width: 64px;
-      border: 1px solid #ccc;
-      border-radius: 4px;
-      padding: 2px 4px;
-      font-size: .88rem;
-    }
-    .menu-item.just-added { animation: menuAdd .3s ease; }
-    @keyframes menuAdd {
-      0% { transform: scale(1); }
-      40% { transform: scale(.96); box-shadow: 0 0 0 3px #009688; }
-      100% { transform: scale(1); }
-    }
-
-    .menu-item.menu-item-unavailable {
-      filter: grayscale(85%);
-      opacity: .55;
-      cursor: not-allowed;
-      pointer-events: none;
-    }
-    .menu-item.menu-item-unavailable:hover {
-      transform: none;
-      box-shadow: none;
-    }
-    .menu-item.menu-item-unavailable strong {
-      text-decoration: line-through;
-      text-decoration-color: #c62828;
-      text-decoration-thickness: 2px;
-    }
-    .menu-item.menu-item-unavailable .color-dot-btn {
-      pointer-events: none;
-    }
-    .sold-out-badge {
-      position: absolute;
-      top: 6px;
-      left: 6px;
-      background: #c62828;
-      color: #fff;
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: .03em;
-      text-transform: uppercase;
-      padding: 2px 7px;
-      border-radius: 999px;
-      z-index: 1;
-    }
-
-    .cart-item { flex-direction: column; align-items: stretch; gap: 6px; }
-    .cart-item-top { display: flex; justify-content: space-between; font-weight: 600; }
-    .cart-item-top .unit-price { font-weight: 400; color: #777; font-size: .8rem; white-space: nowrap; }
-    .cart-item-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .item-controls button {
-      width: 30px;
-      height: 30px;
-      padding: 0;
-      font-size: 1rem;
-      line-height: 1;
-    }
-    .line-total { font-weight: 700; color: #00796b; white-space: nowrap; }
-
-    .cart-summary { margin-top: .5rem; border-top: 1px dashed #ccc; padding-top: .6rem; font-size: .92rem; }
-    .cart-summary-row { display: flex; justify-content: space-between; padding: 2px 0; }
-    .cart-summary-row.discount { color: #d32f2f; font-weight: 600; }
-    .cart-summary-row.total {
-      font-weight: 800;
-      font-size: 1.15rem;
-      border-top: 1px solid #ccc;
-      margin-top: 6px;
-      padding-top: 8px;
-    }
-
-    .field-label { font-size: .78rem; font-weight: 600; color: #777; margin: 8px 0 3px; display: block; }
-
-    .cart-actions { flex-direction: column; gap: 8px; }
-    #proceedPayment { order: 1; padding: .9rem; font-size: 1rem; font-weight: 700; }
-    #discountBtn {
-      order: 2;
-      background-color: #fff;
-      color: #00796b;
-      border: 1.5px solid #00897b;
-    }
-    #discountBtn:hover { background-color: #e0f2f1; }
-    #cancelOrder {
-      order: 3;
-      background-color: #f44336;
-      color: #fff;
-      border: none;
-      padding: .9rem;
-      font-size: 1rem;
-      font-weight: 700;
-      text-decoration: none;
-    }
-    #cancelOrder:hover { background-color: #d32f2f; }
-    #cancelOrder:hover { background: transparent; color: #d32f2f; }
-
-    .empty-state { text-align: center; padding: 20px; color: #888; font-style: italic; }
-
-    .cash-modal-content { max-width: 380px; }
-
-    .cash-total-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      background: #e0f2f1;
-      border-radius: 10px;
-      padding: 12px 16px;
-      margin-bottom: 14px;
-    }
-    .cash-total-row span:first-child {
-      font-size: .8rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: .03em;
-      color: #00796b;
-    }
-    .cash-total-row span:last-child {
-      font-size: 1.3rem;
-      font-weight: 800;
-      color: #00796b;
-    }
-
-    .cash-denoms {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-    .cash-denom-btn {
-      padding: 12px 6px;
-      border-radius: 10px;
-      border: 1.5px solid #ddd;
-      background: #fafafa;
-      color: #333;
-      font-size: .95rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: background .12s ease, border-color .12s ease, transform .08s ease;
-    }
-    .cash-denom-btn:hover { border-color: #00897b; color: #00796b; background: #f2f9f8; }
-    .cash-denom-btn:active { transform: scale(.96); }
-
-    .cash-others-row {
-      display: grid;
-      grid-template-columns: 1fr auto auto;
-      gap: 8px;
-      margin-bottom: 14px;
-    }
-    .cash-others-row input {
-      padding: 9px 10px;
-      border: 1px solid #ddd;
-      border-radius: 8px;
-      font-size: .9rem;
-      min-width: 0;
-    }
-    .cash-others-row button {
-      padding: 9px 12px;
-      border-radius: 8px;
-      border: 1.5px solid #00897b;
-      background: #fff;
-      color: #00796b;
-      font-size: .82rem;
-      font-weight: 700;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .cash-others-row button:hover { background: #e0f2f1; }
-
-    .cash-received-row {
-      display: flex;
-      justify-content: space-between;
-      padding: 8px 2px;
-      font-size: .92rem;
-      color: #555;
-      border-top: 1px dashed #ddd;
-    }
-    .cash-received-row span:last-child { font-weight: 700; color: #333; }
-
-    .cash-balance-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 12px 14px;
-      border-radius: 10px;
-      margin: 6px 0 16px;
-      font-size: 1rem;
-      font-weight: 800;
-      background: #f0f0f0;
-      color: #666;
-    }
-    .cash-balance-row.has-change {
-      background: #e8f5e9;
-      color: #1b5e20;
-    }
-    .cash-balance-row.insufficient {
-      background: #ffebee;
-      color: #c62828;
-    }
-
-    .cash-modal-actions {
-      display: flex;
-      gap: 10px;
-    }
-    .cash-modal-actions button {
-      flex: 1;
-      padding: 11px;
-      border-radius: 8px;
-      font-size: .92rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    #cashClearBtn {
-      background: #fff;
-      border: 1.5px solid #ddd;
-      color: #666;
-    }
-    #cashClearBtn:hover { border-color: #c62828; color: #c62828; }
-    #cashConfirmBtn {
-      background: #00897b;
-      border: none;
-      color: #fff;
-    }
-    #cashConfirmBtn:hover:not(:disabled) { background: #00796b; }
-    #cashConfirmBtn:disabled {
-      background: #ccc;
-      cursor: not-allowed;
-    }
-
-    .discount-option.discount-cookiedoh {
-      background-color: #EED7A1;
-      color: #6d4c1f;
-      border: 1.5px solid #d8b96e;
-    }
-    .discount-option.discount-cookiedoh:hover { background-color: #e6c780; }
-
-    .payment-btn.payment-cookiedoh {
-      background-color: #EED7A1;
-      color: #6d4c1f;
-      border: 1.5px solid #d8b96e;
-    }
-    .payment-btn.payment-cookiedoh:hover { background-color: #e6c780; }
-
-    /* === Mala Bistro: cross-tenant payment method, settles Mon === */
-    /* Same settlement pattern as Cookiedoh, but this method never has a
-       discount attached, so there is deliberately NO
-       .discount-option.discount-mala counterpart below. */
-    .payment-btn.payment-mala {
-      background-color: #ffccbc;
-      color: #a13800;
-      border: 1.5px solid #ff8a65;
-    }
-    .payment-btn.payment-mala:hover { background-color: #ffab91; }
-
-    @media (prefers-reduced-motion: reduce) {
-      .menu-item, .toast { transition: none !important; animation: none !important; }
-    }
-
-    @media (max-width: 700px) {
-      .menu-toolbar-row { flex-direction: column; align-items: stretch; }
-      .order-type-tabs, #priceControls { width: 100%; }
-      .order-type-tab, .admin-mode-tab { flex: 1 1 0; padding: 10px 6px; }
-      .menu-body-layout { flex-direction: column; }
-      .menu-cat-tabs { flex-direction: row; flex: 0 0 auto; width: 100%; flex-wrap: wrap; }
-    }
-  </style>
+  <link rel="stylesheet" href="css/order-management.css" />
 </head>
-<body>
+<body class="om">
 
   <div class="container">
     <!-- Sidebar -->
@@ -533,14 +53,16 @@
       </div>
     </aside>
 
-    <!-- Main Dashboard Content -->
+    <!-- Main Content -->
     <section class="dashboard page">
       <header class="dashboard-header">
         <h1>Order Management</h1>
+        <p class="page-sub" id="todayLabel"></p>
       </header>
 
       <div class="order-container">
-       <!-- Menu Section -->
+
+        <!-- Menu -->
         <div class="menu-panel">
           <h2 class="menu-title">Menu</h2>
 
@@ -570,13 +92,13 @@
             <div class="menu-main">
               <div class="menu-items" id="menuItems"></div>
               <div id="menuEmptyState" class="empty-state hidden">
-                No menu yettt yet. Add your first drink in <a href="menu-recipes.html">Menu Recipes</a>.
+                No menu yet. Add your first drink in <a href="menu-recipes.html">Menu Recipes</a>.
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Cart Section -->
+        <!-- Cart -->
         <div class="cart-panel">
           <h2>Cart</h2>
           <div class="cart-list" id="cartList"></div>
@@ -591,15 +113,15 @@
           </div>
 
           <label for="customerName" class="field-label">Customer name (optional)</label>
-          <input type="text" id="customerName" placeholder="Walk-in" />
+          <input type="text" id="customerName" placeholder="Walk-in" autocomplete="off" />
 
           <label for="orderNote" class="field-label">Notes</label>
-          <textarea id="orderNote" placeholder="Add notes..."></textarea>
+          <textarea id="orderNote" placeholder="Less ice, oat milk…"></textarea>
 
           <div class="cart-actions">
             <button id="proceedPayment">Proceed to Payment</button>
-            <button id="discountBtn">Apply Discount</button>
-            <button id="cancelOrder">Cancel order</button>
+            <button id="discountBtn">🏷️ Discount</button>
+            <button id="cancelOrder">Clear order</button>
           </div>
         </div>
       </div>
@@ -610,7 +132,7 @@
   <div id="paymentModal" class="modal hidden">
     <div class="modal-content">
       <span id="closePaymentModal" class="close">&times;</span>
-      <h3>Select Payment Method</h3>
+      <h3>How is the customer paying?</h3>
 
       <div class="payment-options" id="dineInPaymentOptions">
         <button class="payment-btn" data-method="Cash">💵 Cash</button>
@@ -653,7 +175,7 @@
       </div>
 
       <div class="cash-others-row">
-        <input type="number" id="cashOthersInput" min="0" step="0.01" placeholder="Others (RM)" />
+        <input type="number" id="cashOthersInput" min="0" step="0.01" placeholder="Others (RM)" inputmode="decimal" />
         <button type="button" id="cashOthersAddBtn">+ Add</button>
         <button type="button" id="cashExactBtn">Exact</button>
       </div>
@@ -693,13 +215,12 @@
         <button class="discount-option" data-type="5off">5% Off</button>
         <button class="discount-option" data-type="10off">10% Off</button>
         <button class="discount-option" data-type="20off">20% Off</button>
-
         <button class="discount-option" data-type="buy2free1">Buy 2 Free 1</button>
-         <button class="discount-option discount-free" data-type="free">🎉 Free (Special)</button>
+        <button class="discount-option discount-free" data-type="free">🎉 Free (Special)</button>
         <button class="discount-option discount-cookiedoh" data-type="cookiedoh">🍪 Cookiedoh Combo (-RM1)</button>
       </div>
 
-      <button id="removeDiscountBtn">Remove Discount</button>
+      <button id="removeDiscountBtn">Remove discount</button>
     </div>
   </div>
 
@@ -708,12 +229,18 @@
   <script src="js/order-management.js"></script>
 
   <script>
-    // === Live menu update when new drink is added in another tab/page ===
+    // Live menu update when a drink is added/edited in another tab/page
     window.addEventListener('storage', (event) => {
-      if (event.key === 'menuItems') {
-        renderMenu(); // re-render menu when localStorage menuItems changes
-      }
+      if (event.key === 'menuItems') renderMenu();
     });
+
+    // Friendly date under the page title
+    (function () {
+      const el = document.getElementById('todayLabel');
+      if (el) el.textContent = new Date().toLocaleDateString('en-MY', {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+      });
+    })();
   </script>
 
 </body>
