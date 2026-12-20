@@ -3,545 +3,293 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="theme-color" content="#12140e" />
   <title>Dashboard – Mintcha POS</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
+
+  <!-- Shared styles first (sidebar layout, hamburger toggle), then this page's redesign (inline below) -->
   <link rel="stylesheet" href="css/style.css" />
   <style>
-    .page-content { padding: 0 1.5rem 1.5rem; }
-.dashboard-header {
-  padding: 1.5rem 1.5rem 1rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.dashboard-header h1 {
-  margin: 0;
-}
-.dashboard-card h3 {
-  justify-content: space-between;
-}
-.summary-date-filter {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 1rem;
-  font-size: .85rem;
-  color: #555;
-  flex-wrap: wrap;
-}
-.range-nav-btn {
-  padding: 5px 10px;
-  font-weight: 700;
-}
-.summary-date-filter input[type="date"] {
-  padding: 5px 8px;
-  border: 1px solid #ddd;
-  border-radius: 6px;
-  font-size: .85rem;
-}
-.summary-date-filter button {
-  padding: 5px 12px;
-  font-size: .8rem;
-  border-radius: 6px;
-  border: 1px solid #00897b;
-  background: #fff;
-  color: #00796b;
-  cursor: pointer;
-}
-.summary-date-filter button:hover { background: #e0f2f1; }
-.summary-date {
-  font-size: .8rem;
-  font-weight: 500;
-  color: #777;
-  text-transform: none;
-  letter-spacing: normal;
-}
-.drink-breakdown {
-  margin-top: 1.25rem;
-  border-top: 1px solid #eee;
-  padding-top: 1rem;
-}
-.drink-breakdown h4 {
-  margin: 0 0 .6rem;
-  font-size: .85rem;
-  text-transform: uppercase;
-  letter-spacing: .03em;
-  color: #777;
-}
-.drink-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 0;
-}
-.drink-row .drink-name {
-  flex: 1;
-  font-size: .9rem;
-  font-weight: 600;
-  color: #333;
-}
-.drink-row .drink-bar-track {
-  flex: 2;
-  background: #f0f0f0;
-  border-radius: 6px;
-  height: 8px;
-  overflow: hidden;
-}
-.drink-row .drink-bar-fill {
-  height: 100%;
-  background: #00897b;
-  border-radius: 6px;
-}
-.drink-row .drink-qty {
-  width: 34px;
-  text-align: right;
-  font-weight: 800;
-  color: #00796b;
-  font-size: .9rem;
-}
-.user-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: #e8f5f3;
-  color: #00796b;
-  font-size: .85rem;
-  font-weight: 600;
-  padding: 6px 14px;
-  border-radius: 999px;
-}
-.user-badge .dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #00c853;
-}
-    .dashboard-card {
-      background: #fff;
-      border-radius: 12px;
-      padding: 1.25rem 1.5rem;
-      margin-bottom: 1.25rem;
-      box-shadow: 0 1px 4px rgba(0,0,0,.08);
-    }
-    .dashboard-card h3 {
-      margin: 0 0 1rem;
-      font-size: 1.05rem;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
+/* ==========================================================================
+   Mintcha POS — Dashboard
+   Same flat, dense system as Order Management. Everything scoped under
+   body.om so no other page is touched. Loads after css/style.css and
+   overrides its leaky rules.
+   ========================================================================== */
 
-    .warning-card #lowStockList { list-style: none; padding: 0; margin: 0; }
-    .warning-card #lowStockList li {
-      padding: 8px 10px;
-      border-radius: 8px;
-      margin-bottom: 6px;
-      background: #fafafa;
-    }
-    .warning-card #lowStockList li:last-child { margin-bottom: 0; }
-    .warning-card #lowStockList li.stock-low {
-      background: #fff8e1;
-      border-left: 4px solid #f9a825;
-    }
-    .warning-card #lowStockList li.stock-critical {
-      background: #ffebee;
-      border-left: 4px solid #c62828;
-    }
-    .reorder-tag {
-      display: block;
-      font-size: .72rem;
-      font-weight: 700;
-      margin-top: 2px;
-    }
-    .stock-low .reorder-tag { color: #e65100; }
-    .stock-critical .reorder-tag { color: #c62828; }
+.om {
+  --bg:       #e7e6dc;
+  --surface:  #f7f6ef;
+  --ink:      #12140e;
+  --ink-2:    #4a4e41;
+  --muted:    #7b7f71;
+  --rule:     #cdcbbd;
+  --accent:   #b8d336;   /* matcha, but the loud kind */
+  --danger:   #b3261e;
+  --warn:     #d9822b;
+  --font-body: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-    /* === Today's Summary === */
-    .summary-hero {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
-      background: linear-gradient(135deg, #00796b, #00897b);
-      color: #fff;
-      border-radius: 10px;
-      padding: 1.1rem 1.4rem;
-      margin-bottom: 1rem;
-    }
-    .summary-hero .label { font-size: .8rem; opacity: .85; text-transform: uppercase; letter-spacing: .04em; }
-    .summary-hero .value { font-size: 2rem; font-weight: 800; }
-.summary-hero {
-  flex-direction: column;
-  align-items: stretch;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  -webkit-tap-highlight-color: transparent;
 }
-.hero-main {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-}
-.hero-breakdown {
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(255,255,255,.25);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.hero-row {
-  display: flex;
-  justify-content: space-between;
-  font-size: .82rem;
-  opacity: .9;
-}
-.hero-row-total {
-  font-weight: 800;
-  font-size: .95rem;
-  opacity: 1;
-  border-top: 1px solid rgba(255,255,255,.25);
-  margin-top: 6px;
-  padding-top: 6px;
-}
-    .summary-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 12px;
-    }
-    .summary-box .sub-label {
-  font-size: .7rem;
-  color: #e65100;
-  font-weight: 700;
-  margin-top: 2px;
-}
-    .summary-box {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      text-align: center;
-      border-radius: 10px;
-      padding: 14px 10px;
-      border: 1px solid #eee;
-    }
-    /* === Discount line under each category box === */
-.category-discount {
-  display: block;
-  font-size: .72rem;
-  font-weight: 700;
-  color: #e65100;
-  margin-top: 2px;
+/* style.css forces a font on every element with `*`; take it back */
+.om * { font-family: inherit; }
+.om button, .om input { font: inherit; color: inherit; }
+.om button { touch-action: manipulation; }
+.om :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+/* numbers are always mono + tabular */
+.om .value, .om .hero-row span:last-child, .om .category-cups, .om .category-sub,
+.om .category-discount, .om .cat-drink-qty, .om .sub-label, .om .hourly-revenue,
+.om .hourly-time, .om .hourly-meta-item, .om .hourly-discount, .om .summary-date,
+.om .hourly-peak-banner, .om .reorder-tag, .om #lowStockList li strong + * {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
-/* === Compact the 4 top summary boxes (Total/Full-Price/Discounted/Free) === */
-.summary-grid {
-  gap: 8px;
+/* ---------- App shell: one screen tall; the content column scrolls ---------- */
+.om .container { height: 100vh; height: 100dvh; }
+.om .dashboard.page {
+  min-width: 0; height: 100vh; height: 100dvh; overflow-y: auto; scrollbar-width: thin;
+  padding: 14px 20px 28px; background: none;
 }
-.summary-box {
-  padding: 8px 6px;
+.om .dashboard-header {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  margin: 0 0 14px; padding: 0; min-height: 44px;
 }
-.summary-box .icon {
-  font-size: 1.1rem;
-  margin-bottom: 2px;
+@media (max-width: 1800px) { .om .dashboard-header { padding-left: 58px; } } /* room for the hamburger */
+.om .dashboard-header h1 {
+  margin: 0; font-size: 1.3rem; font-weight: 800; letter-spacing: .02em; text-transform: uppercase;
 }
-.summary-box .value {
-  font-size: 1.15rem;
+.om .user-badge {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 8px;
+  padding: 6px 12px; background: transparent; color: var(--ink-2);
+  border: 1px solid var(--ink); border-radius: 3px;
+  font-family: var(--font-mono); font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .08em;
 }
-.summary-box .label {
-  font-size: .62rem;
-  margin-top: 2px;
-}
-.summary-box .sub-label {
-  font-size: .62rem;
-  margin-top: 0;
-}
-    .view-mode-toggle {
-  display: flex;
-  border: 1px solid #00897b;
-  border-radius: 6px;
-  overflow: hidden;
-}
-.view-mode-btn {
-  padding: 5px 14px;
-  font-size: .8rem;
-  border: none;
-  background: #fff;
-  color: #00796b;
-  cursor: pointer;
-  border-right: 1px solid #00897b;
-}
-.view-mode-btn:last-child { border-right: none; }
-.view-mode-btn.active {
-  background: #00897b;
-  color: #fff;
-  font-weight: 700;
-}
-.view-mode-btn:hover:not(.active) { background: #e0f2f1; }
-    .summary-box .icon { font-size: 1.4rem; margin-bottom: 4px; }
-    .summary-box .value { font-size: 1.5rem; font-weight: 800; line-height: 1.1; }
-    .summary-box .label { font-size: .72rem; color: #777; text-transform: uppercase; letter-spacing: .03em; margin-top: 4px; }
+.om .user-badge strong { color: var(--ink); font-weight: 600; }
+.om .user-badge .dot { width: 8px; height: 8px; border-radius: 1px; background: var(--accent); border: 1px solid var(--ink); }
 
-    .summary-box.total   { background: #e8f5f3; }
-    .summary-box.total   .value { color: #00796b; }
-    .summary-box.paid    { background: #e3f2fd; }
-    .summary-box.paid    .value { color: #1565c0; }
-    .summary-box.discount{ background: #fff3e0; }
-    .summary-box.discount .value { color: #e65100; }
-    .summary-box.free    { background: #fce4ec; }
-    .summary-box.free    .value { color: #c2185b; }
+.om .page-content { padding: 0; display: flex; flex-direction: column; gap: 14px; max-width: 1400px; }
 
-    /* === Category breakdown === */
-    .category-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-      gap: 12px;
-      margin-top: 14px;
-      padding-top: 14px;
-      border-top: 1px solid #eee;
-    }
-    .category-box {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      text-align: center;
-      gap: 4px;
-      border-radius: 10px;
-      padding: 12px 10px;
-      border: 1px solid #eee;
-    }
-    .cat-drink-list {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(0,0,0,.08);
-  width: 100%;
+/* ---------- Sidebar (colours/type only; layout stays in style.css) ---------- */
+.om .sidebar { background: var(--ink); color: #d9dccd; }
+.om .sidebar .brand { margin-bottom: 1.5rem; font-size: 1.35rem; font-weight: 800; letter-spacing: .02em; color: #fff; }
+.om .sidebar .section-title { font-size: .68rem; letter-spacing: .14em; opacity: .55; font-family: var(--font-mono); text-transform: uppercase; }
+.om .nav-section li, .om .nav-section li:hover, .om .nav-section li.active { background: none; padding: 0; border-radius: 0; margin-bottom: 2px; }
+.om .sidebar a { padding: 9px 10px; border-radius: 3px; color: #d9dccd; font-weight: 600; font-size: .92rem; }
+.om .sidebar a:hover { background: rgba(255,255,255,.1); color: #fff; }
+.om .sidebar li.active a { background: var(--accent); color: var(--ink); font-weight: 700; }
+.om .hamburger-btn { background: var(--ink); color: #fff; border-radius: 3px; box-shadow: none; }
+.om .hamburger-btn:hover { background: var(--ink-2); }
+
+/* ---------- Cards ---------- */
+.om .dashboard-card {
+  margin: 0; padding: 0;
+  background: var(--surface); border: 1px solid var(--ink); border-radius: 3px; box-shadow: none;
 }
-.cat-drink-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: .75rem;
-  padding: 2px 0;
-  color: #444;
+.om .dashboard-card > h3 {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: 0; padding: 11px 16px; background: var(--ink); color: #fff;
+  font-family: var(--font-mono); font-size: .75rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase;
 }
-.cat-drink-name {
-  flex: 1;
-  text-align: left;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.om .summary-date { font-size: .72rem; font-weight: 500; letter-spacing: .06em; text-transform: none; color: var(--accent); }
+.om #todaySummaryContent { padding: 0 16px 16px; }
+.om #hourlyReportContent { padding: 14px 16px 16px; }
+
+/* ---------- Toolbar: view mode, date nav ---------- */
+.om .summary-date-filter {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  margin: 0; padding: 14px 16px; font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2);
 }
-.cat-drink-qty {
-  font-weight: 700;
-  color: #333;
+.om .view-mode-toggle { display: inline-flex; border: 1px solid var(--ink); border-radius: 3px; overflow: hidden; }
+.om .view-mode-btn {
+  min-height: 42px; padding: 0 18px; border: 0; border-radius: 0; background: transparent; color: var(--ink);
+  font-size: .85rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; cursor: pointer;
 }
-.cat-drink-row.cat-drink-addon {
-  color: #999;
-  font-style: italic;
+.om .view-mode-btn + .view-mode-btn { border-left: 1px solid var(--ink); }
+.om .view-mode-btn:hover:not(.active) { background: rgba(18,20,14,.08); }
+.om .view-mode-btn.active, .om .view-mode-btn.active:hover { background: var(--ink); color: #fff; font-weight: 700; }
+
+.om .summary-date-filter .admin-btn, .om .summary-date-filter button.admin-btn {
+  min-height: 42px; padding: 0 14px; border: 1px dashed var(--ink-2); border-radius: 3px; background: transparent; color: var(--ink-2);
+  font-size: .78rem; font-weight: 700; letter-spacing: .03em; cursor: pointer;
 }
-.cat-drink-row.cat-drink-addon .cat-drink-qty {
-  color: #999;
-  font-weight: 600;
+.om .summary-date-filter .admin-btn:hover { border-style: solid; border-color: var(--ink); background: var(--surface); color: var(--ink); }
+.om .range-nav-btn { min-width: 42px; padding: 0 12px; font-size: .85rem; }
+.om .summary-date-filter label { margin-left: 6px; }
+.om .summary-date-filter input[type="date"] {
+  min-height: 42px; padding: 0 11px; background: #fff; border: 1px solid var(--ink-2); border-radius: 3px;
+  font-family: var(--font-mono); font-size: .85rem; color: var(--ink);
 }
-.addon-tag {
-  font-size: .62rem;
-  font-style: normal;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: .02em;
-  color: #aaa;
-  background: #f2f2f2;
-  padding: 1px 5px;
-  border-radius: 4px;
-  margin-left: 4px;
+.om .summary-date-filter input[type="date"]:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.om .hourly-toggle-btn { margin-left: auto; }
+.om .summary-date-filter .hourly-toggle-btn.active, .om .summary-date-filter .hourly-toggle-btn.active:hover {
+  border-style: solid; background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 700;
 }
-    .category-cups { font-size: 1.4rem; font-weight: 800; margin-top: 2px; }
-    .category-sub { font-size: .72rem; color: #777; }
 
-    .cat-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.02em;
-      padding: 3px 10px;
-      border-radius: 999px;
-      align-self: center;
-    }
-    .cat-badge::before {
-      content: "";
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: currentColor;
-    }
-    .category-box.cat-matcha  { background: #e4f3ea; }
-    .category-box.cat-coffee  { background: #f1e6da; }
-    .category-box.cat-dessert { background: #fbe4ea; }
-    .category-box.cat-uncat   { background: #f0f0f0; }
+/* ---------- Hero: total sales ---------- */
+.om .summary-hero {
+  display: flex; flex-direction: column; align-items: stretch;
+  margin: 0 0 12px; padding: 14px 16px; background: var(--ink); color: #fff; border-radius: 3px;
+}
+.om .hero-main { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.om .summary-hero .label { font-size: .68rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); opacity: 1; }
+.om .summary-hero .value { font-size: 2.2rem; font-weight: 600; line-height: 1; color: #fff; }
+.om .hero-breakdown { margin-top: 12px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.2); display: flex; flex-direction: column; gap: 2px; }
+.om .hero-row { display: flex; justify-content: space-between; padding: 2px 0; font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: #cfd2c3; opacity: 1; }
+.om .hero-row span:last-child { font-size: .85rem; letter-spacing: 0; }
+.om .hero-row-total { margin-top: 6px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.2); color: #fff; font-weight: 800; font-size: .8rem; }
+.om .hero-row-total span:last-child { font-size: 1rem; color: var(--accent); }
 
-    .cat-badge.cat-matcha  { background: rgba(255,255,255,.6); color: #1f7a4d; }
-    .cat-badge.cat-coffee  { background: rgba(255,255,255,.6); color: #7a4b1f; }
-    .cat-badge.cat-dessert { background: rgba(255,255,255,.6); color: #a3184f; }
-    .cat-badge.cat-uncat   { background: rgba(255,255,255,.6); color: #666; }
+/* ---------- 4 stat boxes ---------- */
+.om .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.om .summary-box {
+  --bar: var(--ink);
+  display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 2px;
+  padding: 10px 12px; background: var(--surface); border: 1px solid var(--rule); border-left: 8px solid var(--bar); border-radius: 3px;
+}
+.om .summary-box.total    { --bar: var(--ink); background: var(--surface); }
+.om .summary-box.paid     { --bar: #1e6fbf;    background: var(--surface); }
+.om .summary-box.discount { --bar: var(--warn); background: var(--surface); }
+.om .summary-box.free     { --bar: var(--danger); background: var(--surface); }
+.om .summary-box .icon { display: none; }
+.om .summary-box .value { order: 2; font-size: 1.7rem; font-weight: 600; line-height: 1.1; color: var(--ink); }
+.om .summary-box .label { order: 1; margin: 0; font-size: .66rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); }
+.om .summary-box .sub-label { order: 3; margin: 0; font-size: .72rem; font-weight: 600; color: var(--danger); }
 
-    .category-box.cat-cookiedoh { background: #f7ecd3; border: 1px solid #e6c780; }
-    .cat-badge.cat-cookiedoh { background: rgba(255,255,255,.7); color: #6d4c1f; }
+/* ---------- Category breakdown ---------- */
+.om .category-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; align-items: start;
+  margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid var(--ink);
+}
+.om .category-box {
+  --bar: var(--muted);
+  display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 4px;
+  padding: 12px 12px 10px; background: var(--surface); border: 1px solid var(--rule); border-left: 8px solid var(--bar); border-radius: 3px;
+}
+.om .category-box.cat-matcha    { --bar: #2e8b4f; background: var(--surface); border: 1px solid var(--rule); border-left: 8px solid var(--bar); }
+.om .category-box.cat-coffee    { --bar: #7a4b1f; background: var(--surface); border: 1px solid var(--rule); border-left: 8px solid var(--bar); }
+.om .category-box.cat-dessert   { --bar: #c4477a; background: var(--surface); border: 1px solid var(--rule); border-left: 8px solid var(--bar); }
+.om .category-box.cat-uncat     { --bar: var(--muted); background: var(--surface); border: 1px solid var(--rule); border-left: 8px solid var(--bar); }
+.om .category-box.cat-cookiedoh { --bar: #c9a24d; background: #f2e6c4; border: 1px solid var(--ink); border-left: 8px solid var(--bar); }
+.om .category-box.cat-mala      { --bar: #e0603a; background: #fbdccf; border: 1px solid var(--ink); border-left: 8px solid var(--bar); }
+.om .category-box.cat-events    { --bar: #7a4fb0; background: var(--surface); border: 1px solid var(--ink); border-left: 8px solid var(--bar); }
+.om .category-box.cat-shopee    { --bar: #ee4d2d; background: var(--surface); border: 1px solid var(--rule); border-left: 8px solid var(--bar); }
+.om .category-box.cat-grab      { --bar: #00a84f; background: var(--surface); border: 1px solid var(--rule); border-left: 8px solid var(--bar); }
 
-    /* === Mala Bistro: cross-tenant partner, settles Mon, no discount ever === */
-    .category-box.cat-mala { background: #fbe0d4; border: 1px solid #ffab91; }
-    .cat-badge.cat-mala { background: rgba(255,255,255,.7); color: #a13800; }
+.om .cat-badge {
+  display: inline-flex; align-items: center; gap: 0; align-self: flex-start; padding: 0;
+  background: none; color: var(--ink); border-radius: 0;
+  font-size: .68rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+}
+.om .cat-badge::before { display: none; }
+.om .cat-badge.cat-matcha, .om .cat-badge.cat-coffee, .om .cat-badge.cat-dessert, .om .cat-badge.cat-uncat,
+.om .cat-badge.cat-cookiedoh, .om .cat-badge.cat-mala, .om .cat-badge.cat-events,
+.om .cat-badge.cat-shopee, .om .cat-badge.cat-grab { background: none; color: var(--ink); }
+.om .category-cups { margin: 0; font-size: 1.9rem; font-weight: 600; line-height: 1; }
+.om .category-sub { font-size: .82rem; font-weight: 600; color: var(--ink-2); }
+.om .category-discount { display: block; margin: 0; font-size: .72rem; font-weight: 600; color: var(--danger); }
 
-    /* === Events: only shown when an event sale exists in the range === */
-    .category-box.cat-events { background: #ede7f6; border: 1px solid #b39ddb; }
-    .cat-badge.cat-events { background: rgba(255,255,255,.7); color: #4527a0; }
+.om .cat-drink-list { width: 100%; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rule); }
+.om .cat-drink-row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; font-size: .8rem; color: var(--ink); }
+.om .cat-drink-name { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.om .cat-drink-qty { font-size: .8rem; font-weight: 600; color: var(--ink); }
+.om .cat-drink-row.cat-drink-addon { color: var(--muted); font-style: normal; }
+.om .cat-drink-row.cat-drink-addon .cat-drink-name { font-weight: 500; }
+.om .cat-drink-row.cat-drink-addon .cat-drink-qty { color: var(--muted); font-weight: 600; }
+.om .addon-tag {
+  margin-left: 4px; padding: 1px 5px; background: transparent; color: var(--ink-2);
+  border: 1px solid var(--rule); border-radius: 2px;
+  font-size: .58rem; font-style: normal; font-weight: 800; letter-spacing: .1em; text-transform: uppercase;
+}
 
-    @media (max-width: 500px) {
-      .summary-hero .value { font-size: 1.6rem; }
-    }
+/* ---------- Hourly report ---------- */
+.om .hourly-peak-banner {
+  margin: 0 0 12px; padding: 10px 14px; background: var(--accent); color: var(--ink);
+  border: 1px solid var(--ink); border-radius: 3px; font-size: .8rem; font-weight: 600;
+}
+.om .hourly-peak-banner strong { font-weight: 600; }
+.om .hourly-list { display: flex; flex-direction: column; gap: 8px; }
+.om .hourly-row { padding: 10px 12px; background: #fff; border: 1px solid var(--rule); border-radius: 3px; }
+.om .hourly-row-main { display: grid; grid-template-columns: 130px 1fr 90px; align-items: center; gap: 12px; font-size: .82rem; }
+.om .hourly-time { color: var(--ink); font-weight: 600; white-space: nowrap; }
+.om .hourly-bar-track { height: 10px; background: #dad8cb; border-radius: 1px; overflow: hidden; }
+.om .hourly-bar-fill { height: 100%; background: var(--ink); border-radius: 0; transition: width .2s ease; }
+.om .hourly-revenue { text-align: right; font-weight: 600; color: var(--ink); }
+.om .hourly-row-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rule); }
+.om .hourly-meta-item { font-size: .74rem; color: var(--ink-2); white-space: nowrap; }
+.om .hourly-top-cat { font-weight: 600; color: var(--ink); }
+.om .hourly-discount { font-size: .74rem; font-weight: 600; color: var(--danger); white-space: nowrap; }
+@media (max-width: 600px) { .om .hourly-row-main { grid-template-columns: 84px 1fr 70px; gap: 8px; } }
 
-    .hourly-toggle-btn {
-      background: #fff;
-      border: 1px solid #00897b;
-      color: #00796b;
-    }
-    .hourly-toggle-btn.active {
-      background: #00897b;
-      color: #fff;
-      font-weight: 700;
-    }
-    .hourly-toggle-btn:hover { background: #e0f2f1; }
-    .hourly-toggle-btn.active:hover { background: #00796b; }
+/* ---------- Low stock alerts ---------- */
+.om .warning-card #lowStockList { list-style: none; margin: 0; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 6px; }
+.om .warning-card #lowStockList li {
+  margin: 0; padding: 9px 12px; background: #fff; border: 1px solid var(--rule); border-left: 8px solid var(--rule); border-radius: 3px;
+  font-size: .9rem; color: var(--ink);
+}
+.om .warning-card #lowStockList li.stock-low { background: #fbf3df; border-color: var(--rule); border-left-color: var(--warn); }
+.om .warning-card #lowStockList li.stock-critical { background: #f7dcd9; border-color: var(--rule); border-left-color: var(--danger); }
+.om .warning-card #lowStockList li strong { font-weight: 700; }
+.om .reorder-tag { display: block; margin-top: 3px; font-size: .7rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.om .stock-low .reorder-tag { color: #9a5510; }
+.om .stock-critical .reorder-tag { color: var(--danger); }
 
-    .hourly-peak-banner {
-      background: #fff8e1;
-      border: 1px solid #ffe082;
-      color: #8a6100;
-      font-size: .85rem;
-      font-weight: 600;
-      padding: 10px 14px;
-      border-radius: 8px;
-      margin-bottom: 14px;
-    }
-    .hourly-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .hourly-row {
-      border: 1px solid #eee;
-      border-radius: 10px;
-      padding: 10px 12px;
-    }
-    .hourly-row-main {
-      display: grid;
-      grid-template-columns: 105px 1fr 80px;
-      align-items: center;
-      gap: 10px;
-      font-size: .85rem;
-    }
-    .hourly-time {
-      color: #444;
-      font-weight: 600;
-      white-space: nowrap;
-    }
-    .hourly-bar-track {
-      background: #f0f0f0;
-      border-radius: 6px;
-      height: 10px;
-      overflow: hidden;
-    }
-    .hourly-bar-fill {
-      height: 100%;
-      background: linear-gradient(90deg, #00897b, #00c853);
-      border-radius: 6px;
-      transition: width .3s ease;
-    }
-    .hourly-revenue {
-      font-weight: 800;
-      color: #00796b;
-      text-align: right;
-    }
-    .hourly-row-meta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px 14px;
-      margin-top: 8px;
-      padding-top: 8px;
-      border-top: 1px solid #f2f2f2;
-    }
-    .hourly-meta-item {
-      font-size: .75rem;
-      color: #666;
-      white-space: nowrap;
-    }
-    .hourly-top-cat {
-      font-weight: 700;
-      color: #00796b;
-    }
-    .hourly-discount {
-      color: #e65100;
-      font-size: .75rem;
-      font-weight: 700;
-      white-space: nowrap;
-    }
-    @media (max-width: 600px) {
-      .hourly-row-main {
-        grid-template-columns: 80px 1fr 60px;
-      }
-    }
+/* ---------- Data maintenance ---------- */
+.om #dataMaintenanceCard .maintenance-body { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; }
+.om #dataMaintenanceCard p { max-width: 560px; margin: 0; font-size: .82rem; line-height: 1.45; color: var(--ink-2); }
+.om #fixRenamedItemsBtn {
+  min-height: 42px; padding: 0 16px; background: transparent; color: var(--ink);
+  border: 1px solid var(--ink); border-radius: 3px;
+  font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; cursor: pointer;
+}
+.om #fixRenamedItemsBtn:hover { background: var(--ink); color: #fff; }
+.om #fixRenamedItemsResult { margin: 0; padding: 0 16px 14px; font-family: var(--font-mono); font-size: .78rem; color: #2e6b3a; }
 
-    #dataMaintenanceCard .maintenance-body {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    #dataMaintenanceCard p {
-      font-size: .82rem;
-      color: #666;
-      margin: 0;
-      max-width: 520px;
-    }
-    #fixRenamedItemsBtn {
-      background: #fff;
-      border: 1px solid #6d4c1f;
-      color: #6d4c1f;
-      padding: 8px 14px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-weight: 700;
-      font-size: .85rem;
-      white-space: nowrap;
-    }
-    #fixRenamedItemsBtn:hover { background: #f7ecd3; }
-    #fixRenamedItemsResult {
-      font-size: .78rem;
-      color: #2e7d32;
-      margin-top: 8px;
-      display: none;
-    }
+/* ---------- Narrow screens ---------- */
+@media (max-width: 700px) {
+  .om .container { height: auto; min-height: 100dvh; }
+  .om .dashboard.page { height: auto; overflow: visible; }
+  .om .summary-date-filter { padding: 12px; }
+  .om .view-mode-toggle { display: flex; width: 100%; }
+  .om .view-mode-btn { flex: 1; padding: 0 6px; }
+  .om .hourly-toggle-btn { margin-left: 0; }
+  .om .summary-hero .value { font-size: 1.7rem; }
+  .om .category-grid { grid-template-columns: repeat(2, 1fr); }
+  .om .user-badge { margin-left: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .om *, .om *::before, .om *::after { transition: none !important; animation: none !important; }
+}
   </style>
 </head>
-<body>
+<body class="om">
   <div class="container">
     <!-- === SIDEBAR === -->
     <aside class="sidebar">
       <h2 class="brand">🍃 Mintcha</h2>
 
       <div class="nav-section">
-  <ul>
-    <li class="active"><a href="dashboard.html">Dashboard</a></li>
-    <li><a href="sales-overview.html">Sales Overview</a></li>
-    <li><a href="order-management.html">Order Management</a></li>
-    <li><a href="stock-overview.html">Stock Overview</a></li>
-    <li><a href="menu-recipes.html">Menu Recipes</a></li>
-    <!-- Admin-only -->
-    <li id="adminStockUsageLink" style="display:none;"><a href="stock-usage.html">Stock Usage</a></li>
-    <li><a href="coffee-traps.html">🧉 Coffee Traps</a></li>
-  </ul>
-</div>
+        <p class="section-title">Main Menu</p>
+        <ul>
+          <li class="active"><a href="dashboard.html">Dashboard</a></li>
+          <li><a href="sales-overview.html">Sales Overview</a></li>
+          <li><a href="order-management.html">Order Management</a></li>
+          <li><a href="stock-overview.html">Stock Overview</a></li>
+          <li><a href="menu-recipes.html">Menu Recipes</a></li>
+          <!-- Admin-only -->
+          <li id="adminStockUsageLink" style="display:none;"><a href="stock-usage.html">Stock Usage</a></li>
+          <li><a href="coffee-traps.html">🧉 Coffee Traps</a></li>
+        </ul>
+      </div>
 
       <div class="nav-section">
         <p class="section-title">Account</p>
@@ -552,6 +300,7 @@
       </div>
 
       <div class="nav-section">
+        <p class="section-title">General</p>
         <ul>
           <li><a href="#" onclick="logout()">Logout</a></li>
         </ul>
@@ -569,7 +318,7 @@
         <!-- === Today's Summary (Admin only) === -->
         <section id="todaySummaryCard" class="dashboard-card" style="display:none;">
           <h3>
-            📊 Today's Summary
+            <span id="summaryTitle">📊 Today's Summary</span>
             <span id="todaySummaryDate" class="summary-date"></span>
           </h3>
           <div class="summary-date-filter">
@@ -586,7 +335,6 @@
             <button id="hourlyToggleBtn" class="admin-btn hourly-toggle-btn">⏰ Hourly Report</button>
           </div>
           <div id="todaySummaryContent"></div>
-
         </section>
 
         <!-- === Hourly Report (Admin only, Day view, toggled) === -->
