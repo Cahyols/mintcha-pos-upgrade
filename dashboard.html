@@ -76,7 +76,7 @@
 .om .user-badge strong { color: var(--ink); font-weight: 600; }
 .om .user-badge .dot { width: 8px; height: 8px; border-radius: 1px; background: var(--accent); border: 1px solid var(--ink); }
 
-.om .page-content { padding: 0; display: flex; flex-direction: column; gap: 14px; max-width: 1400px; }
+.om .page-content { padding: 0; display: flex; flex-direction: column; gap: 14px; }
 
 /* ---------- Sidebar (colours/type only; layout stays in style.css) ---------- */
 .om .sidebar { background: var(--ink); color: #d9dccd; }
@@ -166,7 +166,7 @@
 
 /* ---------- Category breakdown ---------- */
 .om .category-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; align-items: start;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; align-items: stretch;
   margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid var(--ink);
 }
 .om .category-box {
@@ -197,8 +197,10 @@
 .om .category-sub { font-size: .82rem; font-weight: 600; color: var(--ink-2); }
 .om .category-discount { display: block; margin: 0; font-size: .72rem; font-weight: 600; color: var(--danger); }
 
-.om .cat-drink-list { width: 100%; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rule); }
-.om .cat-drink-row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; font-size: .8rem; color: var(--ink); }
+.om .category-box.cat-matcha { grid-column: span 2; }
+/* long lists flow into extra columns as the box gets wider; narrow boxes stay one column */
+.om .cat-drink-list { width: 100%; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rule); column-width: 210px; column-gap: 28px; }
+.om .cat-drink-row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; font-size: .8rem; color: var(--ink); break-inside: avoid; }
 .om .cat-drink-name { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .om .cat-drink-qty { font-size: .8rem; font-weight: 600; color: var(--ink); }
 .om .cat-drink-row.cat-drink-addon { color: var(--muted); font-style: normal; }
@@ -262,7 +264,8 @@
   .om .view-mode-btn { flex: 1; padding: 0 6px; }
   .om .hourly-toggle-btn { margin-left: 0; }
   .om .summary-hero .value { font-size: 1.7rem; }
-  .om .category-grid { grid-template-columns: repeat(2, 1fr); }
+  .om .category-grid { grid-template-columns: 1fr; }
+  .om .category-box.cat-matcha { grid-column: auto; }
   .om .user-badge { margin-left: 0; }
 }
 
