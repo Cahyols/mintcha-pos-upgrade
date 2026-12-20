@@ -1,4 +1,4 @@
-console.log("[dashboard.js] v8 loaded — Mala Bistro (no-discount, settles Mon) added alongside Cookiedoh + Shopee/Grab delivery split + servings-based low stock alerts + renamed-item fix tool + auth guard active");
+console.log("[dashboard.js] v5 loaded — Cookiedoh sales split out + servings-based low stock alerts + auth guard active");
 
 document.addEventListener("DOMContentLoaded", () => {
   if (!requireAuth()) return;
@@ -65,15 +65,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const menuItems = loadMenuItemsRaw();
     const map = {};
     menuItems.forEach(item => {
-      const dineInPrice = parseFloat(item.price) || 0;
-      const deliveryPriceRaw = parseFloat(item.priceDelivery);
-      map[item.name] = {
-        category: item.category || "uncategorized",
-        price: dineInPrice,
-        // Falls back to dine-in price if this item never had a separate
-        // delivery price set on the Menu Recipes page.
-        priceDelivery: !isNaN(deliveryPriceRaw) ? deliveryPriceRaw : dineInPrice
-      };
+      map[item.name] = { category: item.category || "uncategorized", price: item.price || 0 };
     });
     return map;
   }
@@ -206,128 +198,6 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ===================================================================
-  // === Data Maintenance: Fix Renamed Menu Items (Admin only) ===
-  // ===================================================================
-  //
-  // Problem: when a drink on Menu Recipes gets renamed (e.g. "Mintcha
-  // Bloom" -> "Mintcha Bloom (MB)"), sales recorded BEFORE the rename still
-  // have the OLD name stored on their line items. The category breakdown
-  // above looks up each sale item's category by exact name match against
-  // the CURRENT menu (loadMenuCategoryMap), so those older sales silently
-  // fall into "Uncategorized" instead of their real category.
-  //
-  // Fix: derive old name -> new name pairs by stripping a trailing
-  // " (CODE)" off each current menu item's name, then rewrite any matching
-  // old names found in mintcha_sales to the current name. A backup of
-  // mintcha_sales downloads automatically first. Safe to run more than
-  // once — items that already match the current name are simply skipped.
-
-  function buildMenuRenameMap() {
-    const menu = loadMenuItemsRaw();
-    const renameMap = {}; // oldName -> newName
-    menu.forEach(item => {
-      const oldName = String(item.name || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
-      if (oldName && oldName !== item.name) {
-        renameMap[oldName] = item.name;
-      }
-    });
-    return renameMap;
-  }
-
-  function downloadJSON(data, filename) {
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  function fixRenamedItems() {
-    const resultEl = document.getElementById("fixRenamedItemsResult");
-    const renameMap = buildMenuRenameMap();
-
-    if (!Object.keys(renameMap).length) {
-      if (resultEl) {
-        resultEl.style.display = "block";
-        resultEl.style.color = "#666";
-        resultEl.textContent = "No renamed menu items detected (no current menu name has a trailing \"(CODE)\" that differs from a base name).";
-      }
-      return;
-    }
-
-    const sales = JSON.parse(localStorage.getItem("mintcha_sales") || "[]");
-
-    // Count first, so the confirm dialog is informative instead of blind
-    const counts = {};
-    sales.forEach(sale => {
-      (sale.items || []).forEach(item => {
-        if (renameMap[item.name]) {
-          counts[item.name] = (counts[item.name] || 0) + (item.qty || 1);
-        }
-      });
-    });
-
-    const affectedNames = Object.keys(counts);
-    if (!affectedNames.length) {
-      if (resultEl) {
-        resultEl.style.display = "block";
-        resultEl.style.color = "#666";
-        resultEl.textContent = "Nothing to fix — no past sales use an old (pre-rename) item name.";
-      }
-      return;
-    }
-
-    const summaryLines = affectedNames
-      .map(name => `  "${name}" → "${renameMap[name]}"  (${counts[name]} line-item${counts[name] === 1 ? "" : "s"})`)
-      .join("\n");
-
-    const confirmed = confirm(
-      `This will update the following old item names in your sales history:\n\n${summaryLines}\n\n` +
-      `A backup of your current sales data will download automatically first.\n\nProceed?`
-    );
-    if (!confirmed) return;
-
-    // Backup before touching anything
-    downloadJSON(sales, `mintcha_sales_backup_${Date.now()}.json`);
-
-    let changed = 0;
-    sales.forEach(sale => {
-      (sale.items || []).forEach(item => {
-        if (renameMap[item.name]) {
-          item.name = renameMap[item.name];
-          changed++;
-        }
-      });
-    });
-
-    localStorage.setItem("mintcha_sales", JSON.stringify(sales));
-
-    if (resultEl) {
-      resultEl.style.display = "block";
-      resultEl.style.color = "#2e7d32";
-      resultEl.textContent = `Done — ${changed} line-item${changed === 1 ? "" : "s"} updated. Refreshing dashboard…`;
-    }
-
-    // Re-render everything so the fix is visible immediately
-    refreshDashboardData();
-  }
-
-  function setupDataMaintenance() {
-    const role = localStorage.getItem("mintchaRole");
-    const card = document.getElementById("dataMaintenanceCard");
-    const btn = document.getElementById("fixRenamedItemsBtn");
-    if (!card) return;
-
-    if (role === "admin") {
-      card.style.display = "block";
-    }
-
-    btn?.addEventListener("click", fixRenamedItems);
-  }
-
-  // ===================================================================
   // === Sales / Cup Summary (Admin only) — supports Day/Week/Month ===
   // ===================================================================
 
@@ -408,16 +278,7 @@ document.addEventListener("DOMContentLoaded", () => {
     coffee: "Coffee",
     dessert: "Dessert",
     uncategorized: "Uncategorized",
-    cookiedoh: "🍪 Cookiedoh",
-    // Mala Bistro: second cross-tenant partner, same settlement pattern
-    // as Cookiedoh (see isMalaBistroSale below) but this bucket's
-    // `discount` total is structurally always 0 — Mala Bistro never
-    // appears anywhere a discount can be applied (see
-    // order-management.js), so the "-RMx discount" line under its
-    // category box is never rendered.
-    mala: "🌶️ Mala Bistro",
-    shopee: "🛍️ Shopee Food",
-    grab: "🚗 Grab Food"
+    cookiedoh: "🍪 Cookiedoh"
   };
 
   // A sale is a Cookiedoh sale if Cookiedoh collected the payment for it —
@@ -427,68 +288,6 @@ document.addEventListener("DOMContentLoaded", () => {
   // and this number can be tallied 1:1 against what Cookiedoh reports.
   function isCookiedohSale(sale) {
     return sale.paymentMethod === "Cookiedoh";
-  }
-
-  // A sale is a Mala Bistro sale if Mala Bistro collected the payment for
-  // it — see order-management.js's "Mala Bistro (settles Mon)" payment
-  // method. Same cross-tenant settlement pattern as Cookiedoh: tallied
-  // separately here so it can be reconciled 1:1 against what Mala Bistro
-  // reports collecting.
-  function isMalaBistroSale(sale) {
-    return sale.paymentMethod === "Mala Bistro";
-  }
-
-  // Delivery sales are paid via one of the two platform-specific payment
-  // methods set in order-management.js's Delivery payment options ("Shopee
-  // Food" / "Grab Food"). Tracked separately for the same reason as
-  // Cookiedoh above — so each platform's cups/revenue can be reconciled
-  // against what that platform actually reports/settles, without those
-  // drinks also showing up under Matcha/Coffee/Dessert.
-  function isShopeeSale(sale) {
-    return sale.paymentMethod === "Shopee Food";
-  }
-
-  function isGrabSale(sale) {
-    return sale.paymentMethod === "Grab Food";
-  }
-
-  // Single source of truth for which bucket a sale's items get tallied
-  // under. Order matters only in that these are mutually exclusive payment
-  // methods, so at most one of these will ever be true for a given sale.
-  function getSaleBucket(sale, meta) {
-    if (isCookiedohSale(sale)) return "cookiedoh";
-    if (isMalaBistroSale(sale)) return "mala";
-    if (isShopeeSale(sale)) return "shopee";
-    if (isGrabSale(sale)) return "grab";
-    return meta.category;
-  }
-
-  // Resolve the price to use for a single line item within a sale, for the
-  // Dashboard's revenue / discount-split math.
-  //
-  // Priority:
-  //   1. The price actually stored on the sale's line item (item.price).
-  //      This is what the customer was really charged at checkout —
-  //      order-management.js already resolves Dine In vs Delivery pricing
-  //      via getItemPrice() before the sale is saved, so a Shopee/Grab
-  //      sale's item.price is already the correct delivery price.
-  //   2. Only if that's missing/zero — which happens for older sales
-  //      imported via XLSX, since the "Items" column only stores qty × name
-  //      and never a price (see sales-overview.js's import) — fall back to
-  //      the CURRENT menu price for the CORRECT order type of this sale
-  //      (Delivery vs Dine In), instead of always defaulting to dine-in.
-  //      Without checking order type here, every Shopee/Grab (and any
-  //      Delivery) sale missing a stored price would silently show the
-  //      dine-in price instead of the delivery price.
-  function resolveLineItemPrice(sale, item, menuCategoryMap) {
-    const storedPrice = parseFloat(item.price);
-    if (!isNaN(storedPrice) && storedPrice > 0) return storedPrice;
-
-    const meta = menuCategoryMap[item.name];
-    if (!meta) return 0;
-
-    const isDeliverySale = sale.orderType === "Delivery" || isShopeeSale(sale) || isGrabSale(sale);
-    return isDeliverySale ? (meta.priceDelivery ?? meta.price ?? 0) : (meta.price ?? 0);
   }
 
   function renderHourlyReport(rangeSales, mode) {
@@ -534,6 +333,8 @@ document.addEventListener("DOMContentLoaded", () => {
       bucket.transactions += 1;
       bucket.discount += parseFloat(sale.discountAmount || 0);
 
+      const saleIsCookiedoh = isCookiedohSale(sale);
+
       (sale.items || []).forEach(item => {
         // Add-ons aren't a cup — don't count them toward the 🥤 cup tally
         // or the per-category cup counts, even though they're still a
@@ -544,8 +345,9 @@ document.addEventListener("DOMContentLoaded", () => {
         bucket.cups += qty;
 
         const meta = menuCategoryMap[item.name] || { category: "uncategorized" };
-        const rawCat = getSaleBucket(sale, meta);
-        const cat = CATEGORY_DISPLAY_NAMES[rawCat] ? rawCat : "uncategorized";
+        const cat = saleIsCookiedoh
+          ? "cookiedoh"
+          : (CATEGORY_DISPLAY_NAMES[meta.category] ? meta.category : "uncategorized");
         bucket.categoryCups[cat] = (bucket.categoryCups[cat] || 0) + qty;
       });
     });
@@ -638,105 +440,86 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Category breakdown setup (now includes per-drink counts within each category)
     const menuCategoryMap = loadMenuCategoryMap();
-    const categoryTotals = {
-      matcha:  { cups: 0, revenue: 0, discount: 0, drinks: {} },
-      coffee:  { cups: 0, revenue: 0, discount: 0, drinks: {} },
-      dessert: { cups: 0, revenue: 0, discount: 0, drinks: {} },
-      uncategorized: { cups: 0, revenue: 0, discount: 0, drinks: {} },
-      // Sales collected by Cookiedoh (see isCookiedohSale) — kept separate so
-      // it can be tallied against what Cookiedoh reports collecting, and so
-      // those drinks don't get double-listed under Matcha/Coffee/Dessert too.
-      cookiedoh: { cups: 0, revenue: 0, discount: 0, drinks: {} },
-      // Sales collected by Mala Bistro (see isMalaBistroSale) — same
-      // separate-bucket treatment as Cookiedoh. `discount` is kept here for
-      // structural symmetry with the other buckets, but it can never be
-      // incremented in practice (see the second pass below), since Mala
-      // Bistro sales never carry a discountAmount.
-      mala: { cups: 0, revenue: 0, discount: 0, drinks: {} },
-      // Delivery sales, split by platform so each can be reconciled against
-      // that platform's own settlement report. Never overlaps with the
-      // dine-in categories above or with Cookiedoh/Mala Bistro.
-      shopee: { cups: 0, revenue: 0, discount: 0, drinks: {} },
-      grab: { cups: 0, revenue: 0, discount: 0, drinks: {} }
-    };
+   const categoryTotals = {
+  matcha:  { cups: 0, revenue: 0, discount: 0, drinks: {} },
+  coffee:  { cups: 0, revenue: 0, discount: 0, drinks: {} },
+  dessert: { cups: 0, revenue: 0, discount: 0, drinks: {} },
+  uncategorized: { cups: 0, revenue: 0, discount: 0, drinks: {} },
+  // Sales collected by Cookiedoh (see isCookiedohSale) — kept separate so
+  // it can be tallied against what Cookiedoh reports collecting, and so
+  // those drinks don't get double-listed under Matcha/Coffee/Dessert too.
+  cookiedoh: { cups: 0, revenue: 0, discount: 0, drinks: {} }
+};
 
-    rangeSales.forEach(sale => {
-      totalRevenue += parseFloat(sale.total || 0);
-      totalSubtotal += parseFloat(sale.subtotal || 0);
-      totalDiscountAmount += parseFloat(sale.discountAmount || 0);
-      // Add-ons (e.g. "+matcha", "+milk") are excluded from the cup count for
-      // this sale — a 1-cup order with an add-on is still 1 cup, not 2.
-      const cupsInSale = (sale.items || []).reduce((sum, i) => {
-        if (isAddOn(i.name)) return sum;
-        return sum + (i.qty || 0);
-      }, 0);
+   rangeSales.forEach(sale => {
+  totalRevenue += parseFloat(sale.total || 0);
+  totalSubtotal += parseFloat(sale.subtotal || 0);
+  totalDiscountAmount += parseFloat(sale.discountAmount || 0);
+  // Add-ons (e.g. "+matcha", "+milk") are excluded from the cup count for
+  // this sale — a 1-cup order with an add-on is still 1 cup, not 2.
+  const cupsInSale = (sale.items || []).reduce((sum, i) => {
+    if (isAddOn(i.name)) return sum;
+    return sum + (i.qty || 0);
+  }, 0);
 
-      if (sale.discountType === "Free") {
-        freeCups += cupsInSale;
-        totalFreeValue += parseFloat(sale.subtotal || 0);
-      } else if (sale.discountType && sale.discountType !== "None") {
-        discountedCups += cupsInSale;
-      } else {
-        paidCups += cupsInSale;
-      }
+  if (sale.discountType === "Free") {
+    freeCups += cupsInSale;
+    totalFreeValue += parseFloat(sale.subtotal || 0);
+  } else if (sale.discountType && sale.discountType !== "None") {
+    discountedCups += cupsInSale;
+  } else {
+    paidCups += cupsInSale;
+  }
 
-      // === First pass: bucket this sale's actual line totals by category ===
-      // Uses resolveLineItemPrice() as the reference price for splitting a
-      // sale's subtotal/discount across categories: the price actually
-      // stored on the sale line (which already reflects Dine In vs
-      // Delivery pricing) if present, otherwise the CURRENT menu price for
-      // the matching order type. The menu-price fallback only kicks in for
-      // older sales imported via XLSX, since that import's "Items" column
-      // only stores qty × name, so item.price is 0 for those — without a
-      // fallback, saleCategorySubtotal would come out as 0 for every
-      // category on an imported sale, and the proportional discount split
-      // below would always divide out to 0 ("-RM0.00 discount" shown even
-      // though the sale-level total is correct).
-      // (For imported sales this does mean the split uses today's menu
-      // price, not the price actually sold at, if it's since changed —
-      // acceptable since it's only used to apportion the discount, not to
-      // total up revenue.)
-      const saleCategorySubtotal = {};
-      (sale.items || []).forEach(item => {
-        const meta = menuCategoryMap[item.name] || { category: "uncategorized" };
-        // Cookiedoh / Mala Bistro / Shopee Food / Grab Food sales are
-        // tallied on their own — never split back into
-        // Matcha/Coffee/Dessert/Uncategorized, so nothing gets counted twice.
-        const rawCat = getSaleBucket(sale, meta);
-        const cat = categoryTotals[rawCat] ? rawCat : "uncategorized";
-        const qty = item.qty || 0;
-        const linePrice = resolveLineItemPrice(sale, item, menuCategoryMap);
-        const lineTotal = linePrice * qty;
+  // === First pass: bucket this sale's actual line totals by category ===
+  // Uses the current menu price as the reference price for splitting a sale's
+  // subtotal/discount across categories. We fall back to it (rather than only
+  // item.price) because imported sales never carry a per-item price — the
+  // XLSX "Items" column only stores qty × name, so item.price is always 0
+  // for those. Without this fallback, saleCategorySubtotal comes out as 0
+  // for every category on an imported sale, and the proportional discount
+  // split below always divides out to 0 — category boxes would show
+  // "-RM0.00 discount" even though the sale-level total is correct.
+  // (This does mean the split uses today's price, not the price actually
+  // sold at, if the menu price has since changed — acceptable since it's
+  // only used to apportion the discount, not to total up revenue.)
+  const saleCategorySubtotal = {};
+  const saleIsCookiedoh = isCookiedohSale(sale);
+  (sale.items || []).forEach(item => {
+    const meta = menuCategoryMap[item.name] || { category: "uncategorized" };
+    // Cookiedoh sales are tallied on their own — never split back into
+    // Matcha/Coffee/Dessert/Uncategorized, so nothing gets counted twice.
+    const cat = saleIsCookiedoh
+      ? "cookiedoh"
+      : (categoryTotals[meta.category] ? meta.category : "uncategorized");
+    const qty = item.qty || 0;
+    const lineTotal = (menuCategoryMap[item.name]?.price ?? item.price ?? 0) * qty;
 
-        // Add-ons still count toward revenue and still get LISTED in the
-        // category's drink breakdown (so "+matcha" shows up under Matcha),
-        // but they must NOT add to the "cups" count — that's what drives
-        // Total Transaction / Full-Price / Discounted / Free upstream.
-        if (!isAddOn(item.name)) {
-          categoryTotals[cat].cups += qty;
-        }
-        categoryTotals[cat].revenue += lineTotal;
-        categoryTotals[cat].drinks[item.name] = (categoryTotals[cat].drinks[item.name] || 0) + qty;
+    // Add-ons still count toward revenue and still get LISTED in the
+    // category's drink breakdown (so "+matcha" shows up under Matcha),
+    // but they must NOT add to the "cups" count — that's what drives
+    // Total Transaction / Full-Price / Discounted / Free upstream.
+    if (!isAddOn(item.name)) {
+      categoryTotals[cat].cups += qty;
+    }
+    categoryTotals[cat].revenue += (menuCategoryMap[item.name]?.price ?? item.price ?? 0) * qty;
+    categoryTotals[cat].drinks[item.name] = (categoryTotals[cat].drinks[item.name] || 0) + qty;
 
-        saleCategorySubtotal[cat] = (saleCategorySubtotal[cat] || 0) + lineTotal;
-      });
+    saleCategorySubtotal[cat] = (saleCategorySubtotal[cat] || 0) + lineTotal;
+  });
 
-      // === Second pass: spread this sale's discount across categories,
-      // proportional to how much of the sale's subtotal each category made up ===
-      // Mala Bistro sales never reach this branch with a non-zero
-      // saleDiscount (there is no way to apply a discount to that payment
-      // method — see order-management.js), so categoryTotals.mala.discount
-      // stays 0 and its "-RMx discount" line is never rendered below.
-      const saleSubtotal = parseFloat(sale.subtotal || 0);
-      const saleDiscount = parseFloat(sale.discountAmount || 0);
-      const saleCategorySubtotalSum = Object.values(saleCategorySubtotal).reduce((a, b) => a + b, 0);
-      if (saleCategorySubtotalSum > 0 && saleDiscount > 0) {
-        Object.entries(saleCategorySubtotal).forEach(([cat, catSubtotal]) => {
-          const share = (catSubtotal / saleCategorySubtotalSum) * saleDiscount;
-          categoryTotals[cat].discount += share;
-        });
-      }
+  // === Second pass: spread this sale's discount across categories,
+  // proportional to how much of the sale's subtotal each category made up ===
+  const saleSubtotal = parseFloat(sale.subtotal || 0);
+  const saleDiscount = parseFloat(sale.discountAmount || 0);
+  const saleCategorySubtotalSum = Object.values(saleCategorySubtotal).reduce((a, b) => a + b, 0);
+  if (saleCategorySubtotalSum > 0 && saleDiscount > 0) {
+    Object.entries(saleCategorySubtotal).forEach(([cat, catSubtotal]) => {
+      const share = (catSubtotal / saleCategorySubtotalSum) * saleDiscount;
+      categoryTotals[cat].discount += share;
     });
+  }
+});
 
     const totalCups = paidCups + freeCups + discountedCups;
 
@@ -804,24 +587,15 @@ document.addEventListener("DOMContentLoaded", () => {
         </div>
       </div>
      <div class="category-grid">
-  ${["matcha", "coffee"].map(cat => `
-    <div class="category-box cat-${cat}">
-      <span class="cat-badge cat-${cat}">${cat.charAt(0).toUpperCase() + cat.slice(1)}</span>
-      <span class="category-cups">${categoryTotals[cat].cups}</span>
-      <span class="category-sub">RM${categoryTotals[cat].revenue.toFixed(2)}</span>
-      ${categoryTotals[cat].discount > 0 ? `<span class="category-discount">-RM${categoryTotals[cat].discount.toFixed(2)} discount</span>` : ""}
-      ${renderCategoryDrinksList(categoryTotals[cat].drinks)}
-    </div>
-  `).join("")}
-   ${categoryTotals.dessert.cups > 0 ? `
-    <div class="category-box cat-dessert">
-      <span class="cat-badge cat-dessert">Dessert</span>
-      <span class="category-cups">${categoryTotals.dessert.cups}</span>
-      <span class="category-sub">RM${categoryTotals.dessert.revenue.toFixed(2)}</span>
-      ${categoryTotals.dessert.discount > 0 ? `<span class="category-discount">-RM${categoryTotals.dessert.discount.toFixed(2)} discount</span>` : ""}
-      ${renderCategoryDrinksList(categoryTotals.dessert.drinks)}
-    </div>
-  ` : ""}
+        ${["matcha", "coffee", "dessert"].map(cat => `
+          <div class="category-box cat-${cat}">
+            <span class="cat-badge cat-${cat}">${cat.charAt(0).toUpperCase() + cat.slice(1)}</span>
+            <span class="category-cups">${categoryTotals[cat].cups}</span>
+            <span class="category-sub">RM${categoryTotals[cat].revenue.toFixed(2)}</span>
+            ${categoryTotals[cat].discount > 0 ? `<span class="category-discount">-RM${categoryTotals[cat].discount.toFixed(2)} discount</span>` : ""}
+            ${renderCategoryDrinksList(categoryTotals[cat].drinks)}
+          </div>
+        `).join("")}
         ${categoryTotals.cookiedoh.cups > 0 ? `
           <div class="category-box cat-cookiedoh">
             <span class="cat-badge cat-cookiedoh">🍪 Cookiedoh</span>
@@ -829,32 +603,6 @@ document.addEventListener("DOMContentLoaded", () => {
             <span class="category-sub">RM${categoryTotals.cookiedoh.revenue.toFixed(2)}</span>
             ${categoryTotals.cookiedoh.discount > 0 ? `<span class="category-discount">-RM${categoryTotals.cookiedoh.discount.toFixed(2)} discount</span>` : ""}
             ${renderCategoryDrinksList(categoryTotals.cookiedoh.drinks)}
-          </div>
-        ` : ""}
-        ${categoryTotals.mala.cups > 0 ? `
-          <div class="category-box cat-mala">
-            <span class="cat-badge cat-mala">🌶️ Mala Bistro</span>
-            <span class="category-cups">${categoryTotals.mala.cups}</span>
-            <span class="category-sub">RM${categoryTotals.mala.revenue.toFixed(2)}</span>
-            ${renderCategoryDrinksList(categoryTotals.mala.drinks)}
-          </div>
-        ` : ""}
-        ${categoryTotals.shopee.cups > 0 ? `
-          <div class="category-box cat-shopee">
-            <span class="cat-badge cat-shopee">🛍️ Shopee Food</span>
-            <span class="category-cups">${categoryTotals.shopee.cups}</span>
-            <span class="category-sub">RM${categoryTotals.shopee.revenue.toFixed(2)}</span>
-            ${categoryTotals.shopee.discount > 0 ? `<span class="category-discount">-RM${categoryTotals.shopee.discount.toFixed(2)} discount</span>` : ""}
-            ${renderCategoryDrinksList(categoryTotals.shopee.drinks)}
-          </div>
-        ` : ""}
-        ${categoryTotals.grab.cups > 0 ? `
-          <div class="category-box cat-grab">
-            <span class="cat-badge cat-grab">🚗 Grab Food</span>
-            <span class="category-cups">${categoryTotals.grab.cups}</span>
-            <span class="category-sub">RM${categoryTotals.grab.revenue.toFixed(2)}</span>
-            ${categoryTotals.grab.discount > 0 ? `<span class="category-discount">-RM${categoryTotals.grab.discount.toFixed(2)} discount</span>` : ""}
-            ${renderCategoryDrinksList(categoryTotals.grab.drinks)}
           </div>
         ` : ""}
         ${categoryTotals.uncategorized.cups > 0 ? `
@@ -954,7 +702,6 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   setupSummaryDatePicker();
-  setupDataMaintenance();
   refreshDashboardData();
 
   // === Keep the Dashboard live instead of "correct only at the moment it

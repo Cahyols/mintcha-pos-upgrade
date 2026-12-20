@@ -1,330 +1,391 @@
-// === Stock Overview ===
-// Reads/writes the "mintcha_stock" localStorage key that dashboard.js and
-// order-management.js already read from (getMaxMakeableFromStock,
-// getServingsInfo, convertStockQtyToUnit, etc.), so the field names here
-// MUST stay in sync with those: name, quantity, unit, conversionUnit,
-// conversionValue, lowThreshold, lowServingThreshold.
-document.addEventListener("DOMContentLoaded", () => {
-  if (!requireAuth()) return;
+// === Shared: convert a stock item's on-hand quantity into a target unit ===
+// Returns null if no safe conversion is possible (unit mismatch with no
+// matching conversionUnit set on the stock item).
+// NOTE: kept in sync with the identical copy in dashboard.js.
+function convertStockQtyToUnit(stockItem, targetUnit) {
+  const stockUnit = String(stockItem.unit || "").trim().toLowerCase();
+  const target = String(targetUnit || "").trim().toLowerCase();
+  if (!target) return null;
+  if (stockUnit === target) return parseFloat(stockItem.quantity);
 
-  const role = localStorage.getItem("mintchaRole");
-  const user = localStorage.getItem("mintchaUser");
+  const convUnit = String(stockItem.conversionUnit || "").trim().toLowerCase();
+  const convValue = parseFloat(stockItem.conversionValue);
+  if (convUnit && convUnit === target && !isNaN(convValue)) {
+    return parseFloat(stockItem.quantity) * convValue;
+  }
+  return null; // units don't match and no usable conversion is set
+}
 
-  const cashierDisplay = document.getElementById("currentCashier");
-  if (cashierDisplay) cashierDisplay.textContent = user || "";
+// === Shared: for a stock item, find the recipe that would run out FIRST,
+// and how many of that drink could still be made from what's on hand. ===
+// NOTE: kept in sync with the identical copy in dashboard.js.
+function getServingsInfo(stockItem, menuData) {
+  let minServings = null;
+  let limitingDrink = null;
 
-  const stockTableBody = document.getElementById("stockTableBody");
-  const stockFormSection = document.getElementById("stockFormSection");
-  const addStockForm = document.getElementById("addStockForm");
-  const formTitle = document.getElementById("formTitle");
-  const submitStockBtn = document.getElementById("submitStockBtn");
-  const toggleLowStockOnly = document.getElementById("toggleLowStockOnly");
-  const adminExportContainer = document.getElementById("adminExportContainer");
-  const toast = document.getElementById("toast");
+  (menuData || []).forEach(drink => {
+    (drink.ingredients || []).forEach(ing => {
+      if (String(ing.name || "").trim().toLowerCase() !== String(stockItem.name || "").trim().toLowerCase()) return;
+      if (!ing.qty || ing.qty <= 0) return;
 
-  // Tracks which stock item (by index in the FULL, unfiltered list) the
-  // form is currently editing. null = the form is in "Add New" mode.
-  let editingIndex = null;
+      const availableQty = convertStockQtyToUnit(stockItem, ing.unit);
+      if (availableQty === null) return; // unit mismatch, can't compute for this recipe
 
-  // === Toast feedback (reuses the .toast/.show CSS component) ===
-  let toastTimer = null;
-  function showToast(message) {
-    if (!toast) return;
-    toast.textContent = message;
-    toast.classList.add("show");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove("show"), 1800);
+      const servings = Math.floor(availableQty / ing.qty);
+      if (minServings === null || servings < minServings) {
+        minServings = servings;
+        limitingDrink = drink.name;
+      }
+    });
+  });
+
+  return { minServings, limitingDrink };
+}
+
+// === Shared: full low-stock check — quantity threshold OR serving threshold ===
+// NOTE: kept in sync with the identical copy in dashboard.js.
+function getStockLowInfo(item, menuData) {
+  const threshold = parseFloat(item.lowThreshold);
+  const qty = parseFloat(item.quantity);
+  const qtyLow = !isNaN(threshold) && !isNaN(qty) && qty <= threshold;
+
+  let servingsLow = false;
+  let minServings = null;
+  let limitingDrink = null;
+
+  const servingThreshold = parseFloat(item.lowServingThreshold);
+  if (!isNaN(servingThreshold)) {
+    const info = getServingsInfo(item, menuData);
+    minServings = info.minServings;
+    limitingDrink = info.limitingDrink;
+    if (minServings !== null && minServings <= servingThreshold) {
+      servingsLow = true;
+    }
   }
 
-  // === Storage helpers ===
+  return { isLow: qtyLow || servingsLow, qtyLow, servingsLow, minServings, limitingDrink };
+}
+
+function loadMenu() {
+  return JSON.parse(localStorage.getItem("menuItems") || "[]");
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const user = localStorage.getItem("mintchaUser");
+  const role = localStorage.getItem("mintchaRole");
+
+  const stockFormSection = document.getElementById("stockFormSection");
+  const stockTableBody = document.getElementById("stockTableBody");
+  const stockForm = document.getElementById("addStockForm");
+  const formTitle = document.getElementById("formTitle");
+  const submitBtn = document.getElementById("submitStockBtn");
+
+  const nameInput = document.getElementById("stockName");
+  const qtyInput = document.getElementById("stockQty");
+  const unitInput = document.getElementById("stockUnit");
+  const conversionUnitInput = document.getElementById("conversionUnit");
+  const conversionValueInput = document.getElementById("conversionValue");
+  const lowThresholdInput = document.getElementById("lowThreshold");
+  const lowServingThresholdInput = document.getElementById("lowServingThreshold");
+
+  const cashierDisplay = document.getElementById("currentCashier");
+  if (cashierDisplay && user) cashierDisplay.textContent = user;
+
+  // === Admin Features (Form & Export Buttons) ===
+  if (role === "admin") {
+    stockFormSection?.classList.remove("hidden");
+
+    const adminExportContainer = document.getElementById("adminExportContainer");
+    if (adminExportContainer && !adminExportContainer.dataset.buttonsInjected) {
+      adminExportContainer.dataset.buttonsInjected = "true"; // prevent duplication
+
+      // Export button
+      const exportBtn = document.createElement("button");
+      exportBtn.id = "exportStockBtn";
+      exportBtn.className = "export-btn";
+      exportBtn.textContent = "📤 Export Inventory (CSV)";
+      exportBtn.addEventListener("click", exportStockAsCSV);
+
+      // Import button
+      const importBtn = document.createElement("button");
+      importBtn.id = "importStockBtn";
+      importBtn.className = "import-btn";
+      importBtn.textContent = "📥 Import Inventory (CSV)";
+      importBtn.addEventListener("click", () => importInput.click());
+
+      // File input
+      const importInput = document.createElement("input");
+      importInput.type = "file";
+      importInput.accept = ".csv";
+      importInput.id = "importStockFile";
+      importInput.style.display = "none";
+      importInput.addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (event) {
+          importStockFromCSV(event.target.result);
+        };
+        reader.readAsText(file);
+      });
+
+      adminExportContainer.appendChild(exportBtn);
+      adminExportContainer.appendChild(importBtn);
+      adminExportContainer.appendChild(importInput);
+    }
+  }
+
+  let isEditing = false;
+  let editIndex = null;
+
+  function showToast(message, type = "info") {
+    const toast = document.getElementById("toast");
+    if (!toast) return;
+    toast.textContent = message;
+    toast.className = `toast show ${type}`;
+    setTimeout(() => toast.classList.remove("show"), 3000);
+  }
+
   function loadStock() {
     return JSON.parse(localStorage.getItem("mintcha_stock") || "[]");
   }
 
-  function saveStock(list) {
-    localStorage.setItem("mintcha_stock", JSON.stringify(list));
+  function saveStock(stockList) {
+    localStorage.setItem("mintcha_stock", JSON.stringify(stockList));
   }
 
-  // === Low-stock check ===
-  // Kept intentionally simple here (quantity vs lowThreshold only) — the
-  // fuller "OR servings-remaining" check lives in dashboard.js's
-  // getStockLowInfo(), since that needs menu recipe data this page doesn't
-  // load. This page's checkbox filter only needs the basic quantity check.
-  function isLowStock(item) {
-    const threshold = parseFloat(item.lowThreshold);
-    const qty = parseFloat(item.quantity);
-    return !isNaN(threshold) && !isNaN(qty) && qty <= threshold;
+  // Coerces through parseFloat rather than requiring typeof === "number",
+  // so a threshold/quantity that ended up stored as a string (CSV import,
+  // restored backup, manual localStorage edit) still gets picked up
+  // instead of silently being skipped. Kept in sync with the identical
+  // check in dashboard.js's getLowStockItems().
+  function isItemLow(item) {
+    return getStockLowInfo(item, loadMenu()).isLow;
   }
 
-  // === Admin-only controls: Add/Edit form + Export/Import buttons ===
-  function renderAdminControls() {
-    if (role !== "admin") {
-      if (stockFormSection) stockFormSection.classList.add("hidden");
-      if (adminExportContainer) adminExportContainer.innerHTML = "";
-      return;
-    }
-
-    if (stockFormSection) stockFormSection.classList.remove("hidden");
-    if (!adminExportContainer) return;
-
-    adminExportContainer.innerHTML = "";
-
-    const exportBtn = document.createElement("button");
-    exportBtn.type = "button";
-    exportBtn.textContent = "📤 Export Stock (JSON)";
-    exportBtn.className = "export-btn";
-    exportBtn.onclick = exportStockToJSON;
-    adminExportContainer.appendChild(exportBtn);
-
-    const importBtn = document.createElement("button");
-    importBtn.type = "button";
-    importBtn.textContent = "📥 Import Stock (JSON)";
-    importBtn.className = "import-btn";
-    importBtn.onclick = () => importInput.click();
-    adminExportContainer.appendChild(importBtn);
-
-    // Matches the #importStockFile { display:none; } rule already defined
-    // in stock-overview.html's inline <style> block.
-    const importInput = document.createElement("input");
-    importInput.type = "file";
-    importInput.id = "importStockFile";
-    importInput.accept = ".json";
-    importInput.onchange = handleImportStockFile;
-    adminExportContainer.appendChild(importInput);
-  }
-
-  function exportStockToJSON() {
+  window.getLowStockItems = function () {
     const stock = loadStock();
-    const blob = new Blob([JSON.stringify(stock, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `mintcha_stock_${new Date().toISOString().split("T")[0]}.json`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  }
+    return stock.filter(isItemLow);
+  };
 
-  function handleImportStockFile(e) {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      try {
-        const imported = JSON.parse(evt.target.result);
-        if (!Array.isArray(imported)) {
-          throw new Error("Expected a JSON array of stock items");
-        }
-
-        if (!confirm(`Import ${imported.length} stock item(s)? This will REPLACE your current stock list.`)) {
-          return;
-        }
-
-        saveStock(imported);
-        resetForm();
-        showToast(`✅ Imported ${imported.length} stock item(s).`);
-        renderStockTable();
-      } catch (err) {
-        console.error(err);
-        alert("❌ Failed to import — make sure it's a valid Stock JSON export (from \"📤 Export Stock\").");
-      } finally {
-        e.target.value = "";
-      }
-    };
-    reader.readAsText(file);
-  }
-
-  // === Table rendering ===
   function renderStockTable() {
-    const stock = loadStock();
-    const onlyLow = toggleLowStockOnly && toggleLowStockOnly.checked;
-    const rows = onlyLow ? stock.filter(isLowStock) : stock;
-
+    const stockList = loadStock();
+    const menuData = loadMenu();
+    const showOnlyLow = document.getElementById("toggleLowStockOnly")?.checked;
     stockTableBody.innerHTML = "";
 
-    if (!rows.length) {
-      const emptyRow = document.createElement("tr");
-      const emptyCell = document.createElement("td");
-      emptyCell.colSpan = 6;
-      emptyCell.style.textAlign = "center";
-      emptyCell.style.color = "#888";
-      emptyCell.style.fontStyle = "italic";
-      emptyCell.textContent = onlyLow
-        ? "No low stock items 🎉"
-        : "No stock items yet. Add your first item above.";
-      emptyRow.appendChild(emptyCell);
-      stockTableBody.appendChild(emptyRow);
-      return;
-    }
+    stockList.forEach((item, index) => {
+      const lowInfo = getStockLowInfo(item, menuData);
+      const isLow = lowInfo.isLow;
+      if (showOnlyLow && !isLow) return;
 
-    rows.forEach((item, i) => {
       const row = document.createElement("tr");
-      if (isLowStock(item)) row.classList.add("low-stock");
+      if (isLow) row.classList.add("low-stock");
 
-      const conversionText = item.conversionUnit && item.conversionValue
+      const conversion = item.conversionUnit && item.conversionValue
         ? `1 ${item.unit} = ${item.conversionValue} ${item.conversionUnit}`
         : "-";
 
-      row.innerHTML = `
-        <td>${i + 1}</td>
-        <td>${item.name || "-"}</td>
-        <td>${item.quantity ?? "-"}</td>
-        <td>${item.unit || "-"}</td>
-        <td>${conversionText}</td>
-      `;
-
-      const actionsCell = document.createElement("td");
-
-      if (role === "admin") {
-        const editBtn = document.createElement("button");
-        editBtn.type = "button";
-        editBtn.textContent = "✏️ Edit";
-        editBtn.className = "admin-btn";
-        editBtn.style.marginRight = "6px";
-        editBtn.onclick = () => startEditItem(item);
-        actionsCell.appendChild(editBtn);
-
-        const deleteBtn = document.createElement("button");
-        deleteBtn.type = "button";
-        deleteBtn.textContent = "🗑️ Delete";
-        deleteBtn.className = "admin-btn";
-        deleteBtn.style.backgroundColor = "#c62828";
-        deleteBtn.style.color = "#fff";
-        deleteBtn.onclick = () => deleteItem(item);
-        actionsCell.appendChild(deleteBtn);
-      } else {
-        actionsCell.textContent = "-";
+      // Two independent warning badges can appear together: one for raw
+      // quantity dropping below lowThreshold, one for "can only make N
+      // more drinks" dropping below lowServingThreshold. Either, both, or
+      // neither can be true at once.
+      let warningHtml = "";
+      if (lowInfo.qtyLow) {
+        warningHtml += ` <span style="color:red;" title="Below quantity threshold">⚠️</span>`;
+      }
+      if (lowInfo.servingsLow) {
+        const drinkLabel = lowInfo.limitingDrink ? ` ${lowInfo.limitingDrink}` : "";
+        warningHtml += ` <span style="color:#e65100;" title="Only ${lowInfo.minServings}${drinkLabel} left in stock">🥤 ~${lowInfo.minServings}</span>`;
       }
 
-      row.appendChild(actionsCell);
+      row.innerHTML = `
+        <td>${index + 1}</td>
+        <td>${item.name}</td>
+        <td>${item.quantity}${warningHtml}</td>
+        <td>${item.unit}</td>
+        <td>${conversion}</td>
+        <td>
+          ${role === "admin" ? `
+            <button onclick="editStock(${index})" class="edit-btn">✏️ Edit</button>
+            <button onclick="deleteStock(${index})" class="delete-btn">🗑️ Delete</button>
+          ` : "-"}
+        </td>
+      `;
       stockTableBody.appendChild(row);
     });
   }
 
-  // === Add/Edit form ===
-  function startEditItem(item) {
-    const stock = loadStock();
-    // Look up by name against the FULL (unfiltered) list, since the row's
-    // position in a filtered "low stock only" view wouldn't map back to
-    // the right index in localStorage.
-    const idx = stock.findIndex(s => s.name === item.name);
-    if (idx === -1) return;
+  document.getElementById("toggleLowStockOnly")?.addEventListener("change", renderStockTable);
 
-    editingIndex = idx;
+  stockForm?.addEventListener("submit", (e) => {
+    e.preventDefault();
 
-    document.getElementById("stockName").value = item.name || "";
-    document.getElementById("stockQty").value = item.quantity ?? "";
-    document.getElementById("stockUnit").value = item.unit || "";
-    document.getElementById("conversionUnit").value = item.conversionUnit || "";
-    document.getElementById("conversionValue").value = item.conversionValue ?? "";
-    document.getElementById("lowThreshold").value = item.lowThreshold ?? "";
-    document.getElementById("lowServingThreshold").value = item.lowServingThreshold ?? "";
+    const name = nameInput.value.trim();
+    const quantity = parseFloat(qtyInput.value);
+    const unit = unitInput.value.trim();
+    const conversionUnit = conversionUnitInput.value.trim();
+    const conversionValue = parseFloat(conversionValueInput.value);
+    const lowThreshold = parseFloat(lowThresholdInput.value);
+    const lowServingThreshold = parseFloat(lowServingThresholdInput.value);
 
-    if (formTitle) formTitle.textContent = `Editing "${item.name}"`;
-    if (submitStockBtn) submitStockBtn.textContent = "Save Changes";
-
-    stockFormSection.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-
-  function resetForm() {
-    editingIndex = null;
-    if (addStockForm) addStockForm.reset();
-    if (formTitle) formTitle.textContent = "Add New Stock Item";
-    if (submitStockBtn) submitStockBtn.textContent = "Save";
-  }
-
-  function deleteItem(item) {
-    if (!confirm(`Delete "${item.name}" from stock? This cannot be undone.`)) return;
-
-    const stock = loadStock();
-    const idx = stock.findIndex(s => s.name === item.name);
-    if (idx !== -1) {
-      stock.splice(idx, 1);
-      saveStock(stock);
+    if (!name || isNaN(quantity) || !unit) {
+      showToast("Please fill in name, quantity, and unit.", "error");
+      return;
     }
 
-    if (editingIndex === idx) resetForm();
+    if (lowThresholdInput.value.trim() === "" && lowServingThresholdInput.value.trim() === "") {
+      // Not a hard blocker — some items genuinely don't need either
+      // threshold — but this is the #1 cause of "why isn't this showing
+      // as low stock," so flag it clearly instead of saving silently.
+      const proceed = confirm(
+        "⚠️ No Low Stock Threshold or Low Serving Threshold set for this item.\n\n" +
+        "Without at least one of these, this item will NEVER appear in Low Stock Alerts " +
+        "no matter how low the quantity gets or how few drinks it can still make.\n\n" +
+        "Save anyway without either threshold?"
+      );
+      if (!proceed) return;
+    }
 
-    showToast(`🗑️ "${item.name}" deleted.`);
+    const stockList = loadStock();
+    const duplicateIndex = stockList.findIndex(item => item.name.toLowerCase() === name.toLowerCase());
+
+    if (!isEditing && duplicateIndex !== -1) {
+      showToast(`❌ Item already exists at row ${duplicateIndex + 1}`, "error");
+      return;
+    }
+
+    const stockItem = {
+      name,
+      quantity,
+      unit,
+      conversionUnit: conversionUnit || "",
+      conversionValue: isNaN(conversionValue) ? null : conversionValue,
+      lowThreshold: isNaN(lowThreshold) ? null : lowThreshold,
+      lowServingThreshold: isNaN(lowServingThreshold) ? null : lowServingThreshold
+    };
+
+    if (isEditing && editIndex !== null) {
+      stockList[editIndex] = stockItem;
+      isEditing = false;
+      editIndex = null;
+      formTitle.textContent = "Add New Stock Item";
+      submitBtn.textContent = "Save";
+    } else {
+      stockList.push(stockItem);
+    }
+
+    saveStock(stockList);
     renderStockTable();
-  }
-
-  if (addStockForm) {
-    addStockForm.addEventListener("submit", (e) => {
-      e.preventDefault();
-
-      const name = document.getElementById("stockName").value.trim();
-      const quantity = parseFloat(document.getElementById("stockQty").value);
-      const unit = document.getElementById("stockUnit").value.trim();
-      const conversionUnit = document.getElementById("conversionUnit").value.trim();
-      const conversionValueRaw = document.getElementById("conversionValue").value;
-      const lowThresholdRaw = document.getElementById("lowThreshold").value;
-      const lowServingThresholdRaw = document.getElementById("lowServingThreshold").value;
-
-      if (!name || isNaN(quantity) || !unit) {
-        alert("Please fill in Item Name, Quantity, and Unit.");
-        return;
-      }
-
-      const newItem = {
-        name,
-        quantity,
-        unit,
-        conversionUnit: conversionUnit || "",
-        conversionValue: conversionValueRaw !== "" ? parseFloat(conversionValueRaw) : "",
-        lowThreshold: lowThresholdRaw !== "" ? parseFloat(lowThresholdRaw) : "",
-        lowServingThreshold: lowServingThresholdRaw !== "" ? parseFloat(lowServingThresholdRaw) : ""
-      };
-
-      const stock = loadStock();
-
-      if (editingIndex !== null && stock[editingIndex]) {
-        const oldName = stock[editingIndex].name;
-
-        // Renaming an item would silently stop it matching any Menu
-        // Recipes ingredient that still references the OLD name (recipes
-        // are matched by name, not by index) — warn before allowing it.
-        if (oldName !== name) {
-          const proceed = confirm(
-            `You're renaming "${oldName}" to "${name}".\n\n` +
-            `Any drink recipe in Menu Recipes that references the old ` +
-            `ingredient name won't automatically update, and will stop ` +
-            `matching this stock item.\n\nContinue?`
-          );
-          if (!proceed) return;
-        }
-
-        stock[editingIndex] = newItem;
-        showToast(`✅ "${name}" updated.`);
-      } else {
-        const duplicateIdx = stock.findIndex(
-          s => s.name.trim().toLowerCase() === name.toLowerCase()
-        );
-        if (duplicateIdx !== -1) {
-          alert(`"${name}" already exists in stock. Edit that item instead, or use a different name.`);
-          return;
-        }
-
-        stock.push(newItem);
-        showToast(`✅ "${name}" added.`);
-      }
-
-      saveStock(stock);
-      resetForm();
-      renderStockTable();
-    });
-  }
-
-  toggleLowStockOnly?.addEventListener("change", renderStockTable);
-
-  // === Live updates if stock changes in another tab (e.g. a sale in
-  // Order Management deducts stock while this page is open) ===
-  window.addEventListener("storage", (e) => {
-    if (e.key === "mintcha_stock") renderStockTable();
+    stockForm.reset();
+    showToast("✅ Stock saved!", "success");
   });
 
-  renderAdminControls();
+  window.editStock = function (index) {
+    const stockList = loadStock();
+    const item = stockList[index];
+
+    nameInput.value = item.name;
+    qtyInput.value = item.quantity;
+    unitInput.value = item.unit;
+    conversionUnitInput.value = item.conversionUnit || "";
+    conversionValueInput.value = item.conversionValue ?? "";
+    lowThresholdInput.value = item.lowThreshold ?? "";
+    lowServingThresholdInput.value = item.lowServingThreshold ?? "";
+
+    isEditing = true;
+    editIndex = index;
+    formTitle.textContent = "Edit Stock Item";
+    submitBtn.textContent = "Update Stock";
+  };
+
+  window.deleteStock = function (index) {
+    if (!confirm("Are you sure you want to delete this item?")) return;
+
+    const stockList = loadStock();
+    stockList.splice(index, 1);
+    saveStock(stockList);
+    renderStockTable();
+    showToast("🗑️ Item deleted.", "success");
+  };
+
+  function exportStockAsCSV() {
+    const stock = loadStock();
+    if (!stock.length) return showToast("No stock data to export!", "error");
+
+    const csvHeader = "Item,Quantity,Unit,Conversion,LowThreshold,LowServingThreshold\n";
+    const csvRows = stock.map(item => {
+      const conversion = item.conversionUnit && item.conversionValue
+        ? `1 ${item.unit} = ${item.conversionValue} ${item.conversionUnit}`
+        : "";
+      const lowThreshold = item.lowThreshold ?? "";
+      const lowServingThreshold = item.lowServingThreshold ?? "";
+      return `"${item.name}",${item.quantity},"${item.unit}","${conversion}",${lowThreshold},${lowServingThreshold}`;
+    });
+
+    const csvContent = csvHeader + csvRows.join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `mintcha_stock_${new Date().toISOString().split("T")[0]}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function importStockFromCSV(csvText) {
+    const rows = csvText.trim().split("\n").slice(1);
+
+    const parsed = rows.map(row => {
+      const [name, quantityStr, unit, conversion, lowThresholdStr, lowServingThresholdStr] = row.split(",");
+      const quantity = parseFloat(quantityStr);
+      let conversionUnit = "", conversionValue = null;
+
+      if (conversion && conversion.includes("=")) {
+        const match = conversion.match(/= ([\d.]+) (\w+)/);
+        if (match) {
+          conversionValue = parseFloat(match[1]);
+          conversionUnit = match[2];
+        }
+      }
+
+      return {
+        name: name.replace(/"/g, "").trim(),
+        quantity: isNaN(quantity) ? 0 : quantity,
+        unit: unit.replace(/"/g, "").trim(),
+        conversionUnit,
+        conversionValue,
+        lowThreshold: isNaN(parseFloat(lowThresholdStr)) ? null : parseFloat(lowThresholdStr),
+        lowServingThreshold: isNaN(parseFloat(lowServingThresholdStr)) ? null : parseFloat(lowServingThresholdStr)
+      };
+    });
+
+    const existingStock = loadStock();
+
+    parsed.forEach(item => {
+      const index = existingStock.findIndex(s => s.name.toLowerCase() === item.name.toLowerCase());
+      if (index !== -1) {
+        existingStock[index] = item;
+      } else {
+        existingStock.push(item);
+      }
+    });
+
+    saveStock(existingStock);
+    renderStockTable();
+    showToast("✅ Import complete", "success");
+  }
+
   renderStockTable();
+
+  // Keep the table (and its low-stock badges) live if a recipe changes on
+  // Menu Recipes while this tab is open, same pattern as dashboard.js.
+  window.addEventListener("storage", (e) => {
+    if (["mintcha_stock", "menuItems"].includes(e.key)) {
+      renderStockTable();
+    }
+  });
 });
