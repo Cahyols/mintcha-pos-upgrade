@@ -290,22 +290,50 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // === Pagination: "‹ Prev | Page X / Y | Next ›" with a "from–to of total" label ===
+  // (replaces the old version that rendered one button per page)
   function renderPagination() {
-    const totalPages = Math.ceil(filteredSales.length / pageSize);
+    const total = filteredSales.length;
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    if (currentPage > totalPages) currentPage = totalPages;
+
     const pagination = document.getElementById("paginationControls");
     pagination.innerHTML = "";
+    if (!total) return;
 
-    for (let i = 1; i <= totalPages; i++) {
-      const btn = document.createElement("button");
-      btn.textContent = i;
-      btn.className = i === currentPage ? "active" : "";
-      btn.onclick = () => {
-        currentPage = i;
-        renderSalesPage(currentPage);
-        renderPagination();
-      };
-      pagination.appendChild(btn);
-    }
+    const from = (currentPage - 1) * pageSize + 1;
+    const to = Math.min(currentPage * pageSize, total);
+
+    const go = (p) => {
+      currentPage = p;
+      renderSalesPage(currentPage);
+      renderPagination();
+      document.querySelector(".table-wrap")?.scrollTo(0, 0);
+    };
+
+    const info = document.createElement("span");
+    info.className = "page-info";
+    info.textContent = `${from}–${to} of ${total}`;
+
+    const nav = document.createElement("div");
+    nav.className = "page-nav";
+
+    const prev = document.createElement("button");
+    prev.textContent = "‹ Prev";
+    prev.disabled = currentPage <= 1;
+    prev.onclick = () => go(currentPage - 1);
+
+    const label = document.createElement("span");
+    label.className = "page-current";
+    label.textContent = `Page ${currentPage} / ${totalPages}`;
+
+    const next = document.createElement("button");
+    next.textContent = "Next ›";
+    next.disabled = currentPage >= totalPages;
+    next.onclick = () => go(currentPage + 1);
+
+    nav.append(prev, label, next);
+    pagination.append(info, nav);
   }
 
   window.applyFilters = function () {
@@ -1176,4 +1204,3 @@ function viewReceipt(saleId) {
   document.getElementById("closeReceiptModalBtn").onclick = closeModal;
   document.getElementById("closeReceiptModal").onclick = closeModal;
 }
-csdcds
