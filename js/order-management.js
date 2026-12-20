@@ -1,569 +1,1101 @@
-/* ==========================================================================
-   Mintcha POS — Order Management redesign
-   Save as: css/order-management.css
-   Load AFTER css/style.css (see <link> order in order-management.html).
+let sampleMenu = JSON.parse(localStorage.getItem("menuItems")) || [];
 
-   Everything is scoped under `body.om`, so no other page is affected.
-   The sidebar's layout/toggle behaviour is left to style.css / common.js —
-   only its colours and typography are restyled here.
-   ========================================================================== */
+// === Cart & Discount State ===
+let cart = [];
+let appliedDiscount = null;
 
-.om {
-  /* palette — tweak these and the whole page follows */
-  --cream:   #f4efe2;
-  --paper:   #fffdf8;
-  --sand:    #ebe5d2;
-  --line:    #e4ddc9;
-  --ink:     #1c2a21;
-  --muted:   #7b8377;
-  --g900:    #173222;
-  --g700:    #2e5b3b;
-  --g600:    #3d7449;
-  --g100:    #e3eed6;
-  --leaf:    #b7d68f;
-  --gold:    #e0a63a;
-  --danger:  #c4472f;
-  --danger-soft: #f9e5df;
+// === Reorder (drag & drop) state ===
+let dragSrcIndex = null;
 
-  --radius:  20px;
-  --shadow:  0 1px 2px rgba(23,50,34,.06), 0 8px 24px rgba(23,50,34,.07);
-  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
-  --font-body: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+// === Category filter state (Order Management menu grid) ===
+let activeMenuCategoryFilter = "matcha";
 
-  background: var(--cream);
-  color: var(--ink);
-  font-family: var(--font-body);
-  -webkit-tap-highlight-color: transparent;
-}
+// === Order type state (Dine In / Delivery) ===
+let activeOrderType = "dineIn"; // "dineIn" | "delivery" | "event"
 
-.om button { font-family: inherit; touch-action: manipulation; }
-.om input, .om textarea { font-family: inherit; color: var(--ink); }
-.om :focus-visible { outline: 3px solid var(--leaf); outline-offset: 2px; }
+// === Cash payment state ===
+let cashAmountReceived = 0;
 
-/* ---------- Sidebar (colours only — layout stays in style.css) ---------- */
-.om .sidebar {
-  background: var(--g900);
-  color: #dfe9d3;
-  border-right: 0;
-}
-.om .sidebar .brand {
-  font-family: var(--font-display);
-  font-weight: 700;
-  letter-spacing: .01em;
-  color: #fff;
-}
-.om .sidebar .section-title {
-  font-size: .68rem;
-  font-weight: 700;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  color: rgba(223,233,211,.5);
-}
-.om .sidebar a {
-  color: #dfe9d3;
-  border-radius: 12px;
-  font-weight: 600;
-  transition: background .15s ease, color .15s ease;
-}
-.om .sidebar a:hover { background: rgba(255,255,255,.08); color: #fff; }
-.om .sidebar li.active a { background: var(--cream); color: var(--g900); }
-.om .sidebar .bold { color: var(--leaf); font-weight: 700; }
+// === Menu card color tagging ===
+const CARD_COLORS = [
+  { name: "Rose",    value: "#ffcdd2" },
+  { name: "Amber",   value: "#ffe0b2" },
+  { name: "Mint",    value: "#c8e6c9" },
+  { name: "Sky",     value: "#b3e5fc" },
+  { name: "Lavender",value: "#d1c4e9" },
+  { name: "Soft Chocolate", value: "#bcaaa4" },
+  { name: "Buttercream", value: "#EED7A1" },
+  { name: "Red", value: "#ff7477" },
+];
 
-/* ---------- Page header ---------- */
-.om .dashboard.page { background: transparent; padding: 28px clamp(16px, 3vw, 36px) 40px; }
-.om .dashboard-header { margin-bottom: 22px; padding: 0; background: none; border: 0; box-shadow: none; }
-.om .dashboard-header h1 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: clamp(1.7rem, 3vw, 2.3rem);
-  font-weight: 700;
-  letter-spacing: -.01em;
-  color: var(--g900);
-}
-.om .page-sub { margin: 4px 0 0; font-size: .88rem; color: var(--muted); font-weight: 500; }
+// === DOM Elements ===
+const menuContainer = document.getElementById("menuItems");
+const priceControls = document.getElementById("priceControls");
+const menuEmptyState = document.getElementById("menuEmptyState");
+const menuCatTabs = document.getElementById("menuCatTabs");
+const orderTypeTabs = document.getElementById("orderTypeTabs");
+const cartList = document.getElementById("cartList");
+const cartEmptyState = document.getElementById("cartEmptyState");
+const summarySubtotal = document.getElementById("summarySubtotal");
+const summaryDiscountRow = document.getElementById("summaryDiscountRow");
+const summaryDiscount = document.getElementById("summaryDiscount");
+const summaryTotal = document.getElementById("summaryTotal");
+const discountLabelEl = document.getElementById("discountLabel");
+const proceedPayment = document.getElementById("proceedPayment");
+const cancelOrder = document.getElementById("cancelOrder");
+const paymentModal = document.getElementById("paymentModal");
+const closePaymentModal = document.getElementById("closePaymentModal");
+const paymentButtons = document.querySelectorAll(".payment-btn");
+const receiptModal = document.getElementById("receiptModal");
+const receiptContent = document.getElementById("receiptContent");
+const discountBtn = document.getElementById("discountBtn");
+const discountModal = document.getElementById("discountModal");
+const closeDiscountModal = document.getElementById("closeDiscountModal");
+const discountOptions = document.querySelectorAll(".discount-option");
+const removeDiscountBtn = document.getElementById("removeDiscountBtn");
 
-/* ---------- Two-column layout ---------- */
-.om .order-container {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(320px, 34vw, 380px);
-  gap: 24px;
-  align-items: start;
-}
+// Payment-option groups (Dine In vs Delivery) — toggled in proceedPayment below.
+const dineInPaymentOptions = document.getElementById("dineInPaymentOptions");
+const deliveryPaymentOptions = document.getElementById("deliveryPaymentOptions");
 
-/* ---------- Menu side ---------- */
-.om .menu-panel {
-  flex: none; width: auto; min-width: 0;
-  background: transparent; border: 0; box-shadow: none; padding: 0;
-}
-.om .menu-title {
-  margin: 0 0 12px;
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: var(--g900);
+// === Cash Payment Modal elements ===
+const cashPaymentModal = document.getElementById("cashPaymentModal");
+const closeCashModal = document.getElementById("closeCashModal");
+const cashTotalDue = document.getElementById("cashTotalDue");
+const cashDenoms = document.getElementById("cashDenoms");
+const cashOthersInput = document.getElementById("cashOthersInput");
+const cashOthersAddBtn = document.getElementById("cashOthersAddBtn");
+const cashExactBtn = document.getElementById("cashExactBtn");
+const cashReceivedDisplay = document.getElementById("cashReceivedDisplay");
+const cashBalanceRow = document.getElementById("cashBalanceRow");
+const cashBalanceLabel = document.getElementById("cashBalanceLabel");
+const cashBalanceDisplay = document.getElementById("cashBalanceDisplay");
+const cashClearBtn = document.getElementById("cashClearBtn");
+const cashConfirmBtn = document.getElementById("cashConfirmBtn");
+
+// === Toast feedback, reusing the site's existing .toast/.show CSS component ===
+let orderToastTimer = null;
+function showOrderToast(message) {
+  let toast = document.getElementById("orderToast");
+  if (!toast) {
+    toast = document.createElement("div");
+    toast.id = "orderToast";
+    toast.className = "toast";
+    document.body.appendChild(toast);
+  }
+  toast.textContent = message;
+  toast.classList.add("show");
+  clearTimeout(orderToastTimer);
+  orderToastTimer = setTimeout(() => toast.classList.remove("show"), 1600);
 }
 
-.om .menu-toolbar-row {
-  display: flex; align-items: center; justify-content: space-between;
-  flex-wrap: wrap; gap: 12px; margin-bottom: 14px;
+// === Price resolution helper ===
+function getItemPrice(item, orderType = activeOrderType) {
+  if (orderType === "delivery") {
+    const dPrice = parseFloat(item.priceDelivery);
+    return !isNaN(dPrice) ? dPrice : parseFloat(item.price);
+  }
+  return parseFloat(item.price);
 }
 
-/* order type = segmented control */
-.om .order-type-tabs {
-  display: inline-flex; gap: 2px; padding: 4px;
-  background: var(--sand); border-radius: 16px;
-}
-.om .order-type-tab {
-  display: flex; align-items: center; justify-content: center; gap: 7px;
-  border: 0; background: transparent; color: #5d6657;
-  padding: 11px 18px; min-height: 44px;
-  border-radius: 12px; font-size: .86rem; font-weight: 700; cursor: pointer;
-  transition: background .15s ease, color .15s ease, box-shadow .15s ease;
-}
-.om .order-type-tab .order-type-icon { font-size: 1.1rem; line-height: 1; }
-.om .order-type-tab:hover { color: var(--g900); }
-.om .order-type-tab.active {
-  background: var(--paper); color: var(--g700);
-  box-shadow: 0 1px 3px rgba(23,50,34,.18);
+// === Current admin mode helper ===
+function getCurrentAdminMode() {
+  const editBtn = document.getElementById("toggleEditPrices");
+  const reorderBtn = document.getElementById("toggleReorder");
+  if (editBtn?.classList.contains("active-mode")) return "editPrices";
+  if (reorderBtn?.classList.contains("active-mode")) return "reorder";
+  return "view";
 }
 
-/* admin tools */
-.om #priceControls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.om .admin-mode-tab {
-  display: flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 44px; padding: 10px 16px;
-  border: 1.5px dashed #c9c1a8; background: transparent; color: #5d6657;
-  border-radius: 14px; font-size: .82rem; font-weight: 700; cursor: pointer;
-  transition: all .15s ease;
-}
-.om .admin-mode-tab:hover { border-color: var(--g600); color: var(--g700); background: var(--paper); }
-.om .admin-mode-tab.active-mode {
-  border-style: solid; background: var(--g700); border-color: var(--g700); color: #fff;
-}
-.om .admin-mode-tab:disabled { opacity: .45; cursor: not-allowed; }
+// === Stock availability helpers ===
+function getMaxMakeableFromStock(menuItem) {
+  if (!Array.isArray(menuItem.ingredients) || !menuItem.ingredients.length) {
+    return Infinity;
+  }
 
-/* categories = chip row */
-.om .menu-body-layout { display: flex; flex-direction: column; gap: 16px; align-items: stretch; }
-.om .menu-cat-tabs {
-  display: flex; flex-direction: row; flex: none; gap: 8px;
-  border: 0; overflow-x: auto; padding-bottom: 2px;
-  scrollbar-width: none;
-}
-.om .menu-cat-tabs::-webkit-scrollbar { display: none; }
-.om .menu-cat-tab {
-  flex: 0 0 auto; margin: 0;
-  border: 1.5px solid var(--line); background: var(--paper); color: #5d6657;
-  padding: 10px 18px; min-height: 42px;
-  border-radius: 999px; font-size: .86rem; font-weight: 700; cursor: pointer; text-align: center;
-  transition: all .15s ease;
-}
-.om .menu-cat-tab:hover { border-color: var(--g600); color: var(--g700); background: var(--paper); }
-.om .menu-cat-tab.active {
-  background: var(--g900); border-color: var(--g900); color: #fff;
+  const stockList = JSON.parse(localStorage.getItem("mintcha_stock") || "[]");
+  let maxMakeable = Infinity;
+
+  menuItem.ingredients.forEach(ing => {
+    const perDrink = parseFloat(ing.qty) || 0;
+    if (perDrink <= 0 || !ing.name) return;
+
+    const stockItem = stockList.find(
+      s => (s.name || "").trim().toLowerCase() === ing.name.trim().toLowerCase()
+    );
+    if (!stockItem) return;
+
+    const conv = parseFloat(stockItem.conversionValue);
+    const availableInRecipeUnits = conv && conv > 0
+      ? (parseFloat(stockItem.quantity) || 0) * conv
+      : (parseFloat(stockItem.quantity) || 0);
+
+    const makeableFromThisIngredient = Math.floor(availableInRecipeUnits / perDrink);
+    maxMakeable = Math.min(maxMakeable, makeableFromThisIngredient);
+  });
+
+  return maxMakeable;
 }
 
-.om .menu-main { flex: 1 1 auto; min-width: 0; }
-
-/* menu tiles */
-.om .menu-items {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
-  gap: 12px;
-}
-.om .menu-item {
-  position: relative;
-  height: 118px; box-sizing: border-box;
-  display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start;
-  text-align: left;
-  padding: 14px 14px 12px;
-  background: var(--paper);
-  border: 1.5px solid rgba(23,50,34,.07);
-  border-radius: var(--radius);
-  box-shadow: 0 1px 2px rgba(23,50,34,.05);
-  transition: transform .15s ease, box-shadow .15s ease, background .2s ease;
-  user-select: none;
-}
-.om .menu-item:not(.draggable-item):not(.menu-item-unavailable) { cursor: pointer; }
-.om .menu-item:not(.draggable-item):hover {
-  transform: translateY(-3px);
-  box-shadow: 0 10px 22px rgba(23,50,34,.12);
-}
-.om .menu-item:not(.draggable-item):active { transform: scale(.97); }
-.om .menu-item strong {
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-  padding-right: 20px;
-  font-size: .98rem; line-height: 1.25; font-weight: 700; color: var(--ink);
-}
-.om .menu-item .price-tag {
-  display: inline-block;
-  padding: 4px 11px; border-radius: 999px;
-  background: rgba(255,255,255,.78);
-  color: var(--g700); font-size: .88rem; font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-.om .menu-item.just-added { animation: om-pop .3s ease; }
-@keyframes om-pop {
-  0%   { transform: scale(1); }
-  40%  { transform: scale(.95); box-shadow: 0 0 0 4px var(--leaf); }
-  100% { transform: scale(1); }
+function getRemainingAvailable(menuItem) {
+  const max = getMaxMakeableFromStock(menuItem);
+  if (max === Infinity) return Infinity;
+  const inCart = cart.find(c => c.name === menuItem.name);
+  const alreadyQueued = inCart ? inCart.qty : 0;
+  return max - alreadyQueued;
 }
 
-/* edit mode */
-.om .menu-item:has(.price-edit-label) { height: auto; min-height: 118px; gap: 8px; }
-.om .menu-item .name-input {
-  width: 100%; box-sizing: border-box; margin: 0;
-  padding: 7px 9px; font-size: .9rem; font-weight: 700;
-  background: rgba(255,255,255,.85); border: 1.5px solid var(--line); border-radius: 10px;
-}
-.om .price-edit-label {
-  display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%;
-  font-size: .68rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
-}
-.om .price-edit-label .price-tag { background: none; padding: 0; font-size: .85rem; }
-.om .price-input-delivery, .om .price-edit-label input[type="number"] {
-  width: 72px; padding: 6px 8px; font-size: .88rem;
-  background: rgba(255,255,255,.9); border: 1.5px solid var(--line); border-radius: 10px;
+function applyAvailabilityToRenderedMenu() {
+  if (!menuContainer) return;
+  const cards = menuContainer.querySelectorAll(".menu-item[data-index]");
+
+  cards.forEach(div => {
+    if (div.getAttribute("role") !== "button") return;
+
+    const idx = parseInt(div.dataset.index, 10);
+    const item = sampleMenu[idx];
+    if (!item) return;
+
+    const remaining = getRemainingAvailable(item);
+    const soldOut = remaining <= 0;
+
+    div.classList.toggle("menu-item-unavailable", soldOut);
+    div.setAttribute("aria-disabled", soldOut ? "true" : "false");
+    div.tabIndex = soldOut ? -1 : 0;
+
+    let badge = div.querySelector(".sold-out-badge");
+    if (soldOut && !badge) {
+      badge = document.createElement("span");
+      badge.className = "sold-out-badge";
+      badge.textContent = "Sold Out";
+      div.appendChild(badge);
+    } else if (!soldOut && badge) {
+      badge.remove();
+    }
+  });
 }
 
-/* reorder mode */
-.om .menu-item.draggable-item { cursor: grab; border-style: dashed; border-color: #c9c1a8; }
-.om .menu-item.draggable-item:active { cursor: grabbing; }
-.om .menu-item.dragging { opacity: .4; }
-.om .menu-item.drag-over { outline: 3px dashed var(--gold); outline-offset: 2px; }
-.om .drag-handle { cursor: grab; margin-right: 4px; opacity: .55; user-select: none; }
+// === Order type tabs (Dine In / Delivery) ===
+function setupOrderTypeTabs() {
+  if (!orderTypeTabs) return;
+  orderTypeTabs.addEventListener("click", (e) => {
+    const btn = e.target.closest(".order-type-tab");
+    if (!btn) return;
+    const newType = btn.dataset.ordertype;
+    if (newType === activeOrderType) return;
 
-/* colour tag */
-.om .color-dot-btn {
-  position: absolute; top: 10px; right: 10px;
-  width: 14px; height: 14px; padding: 0; border-radius: 50%;
-  border: 2px solid rgba(255,255,255,.9);
-  box-shadow: 0 0 0 1px rgba(23,50,34,.25);
-  cursor: pointer; z-index: 2;
-}
-.om .color-dot-btn::after { content: ""; position: absolute; inset: -12px; } /* bigger touch target */
-.om .color-dot-empty { background: repeating-conic-gradient(#ddd 0% 25%, #fff 0% 50%) 0 / 6px 6px; }
-.om .color-swatch-popover {
-  position: absolute; top: 32px; right: 8px; z-index: 10;
-  display: flex; flex-wrap: wrap; gap: 6px; width: 148px; padding: 10px;
-  background: var(--paper); border: 1px solid var(--line); border-radius: 14px;
-  box-shadow: 0 12px 28px rgba(23,50,34,.22);
-}
-.om .color-swatch {
-  width: 26px; height: 26px; padding: 0; border-radius: 50%;
-  border: 2px solid rgba(23,50,34,.12); cursor: pointer; transition: transform .1s ease;
-}
-.om .color-swatch:hover { transform: scale(1.15); }
-.om .color-swatch-clear {
-  background: #fff; color: var(--muted); font-size: .75rem;
-  display: flex; align-items: center; justify-content: center;
-}
+    // Event sales use Dine In pricing, so only switching to/from Delivery
+    // changes prices. Switching between Dine In <-> Event keeps the cart.
+    const priceBasisChanges = (newType === "delivery") !== (activeOrderType === "delivery");
 
-/* sold out */
-.om .menu-item.menu-item-unavailable {
-  filter: grayscale(90%); opacity: .5; cursor: not-allowed; pointer-events: none;
-}
-.om .menu-item.menu-item-unavailable:hover { transform: none; box-shadow: none; }
-.om .menu-item.menu-item-unavailable strong {
-  text-decoration: line-through; text-decoration-color: var(--danger); text-decoration-thickness: 2px;
-}
-.om .sold-out-badge {
-  position: absolute; top: 10px; left: 12px; z-index: 1;
-  background: var(--danger); color: #fff;
-  font-size: .62rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
-  padding: 3px 8px; border-radius: 999px;
-}
-.om .menu-item-unavailable strong { margin-top: 18px; }
+    if (cart.length && priceBasisChanges) {
+      const label = newType === "delivery" ? "Delivery" : newType === "event" ? "Event" : "Dine In";
+      const ok = confirm(
+        `Switch to ${label}? Dine In and Delivery can have different prices, so your current cart will be cleared.`
+      );
+      if (!ok) return;
+      cart = [];
+      resetDiscount();
+      updateCart();
+    }
 
-/* ---------- Cart (ticket) ---------- */
-.om .cart-panel {
-  flex: none; width: auto; box-sizing: border-box;
-  position: sticky; top: 20px;
-  display: flex; flex-direction: column;
-  max-height: calc(100vh - 40px); overflow-y: auto;
-  padding: 22px 22px 20px;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 26px;
-  box-shadow: var(--shadow);
-}
-.om .cart-panel > h2 {
-  margin: 0 0 4px; padding: 0 0 14px;
-  font-family: var(--font-display); font-size: 1.4rem; font-weight: 700; color: var(--g900);
-  border-bottom: 2px dashed var(--line);
-}
-.om .cart-list { flex: 1 1 auto; min-height: 110px; max-height: 38vh; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
-.om .empty-state {
-  display: block; text-align: center; padding: 26px 12px;
-  color: var(--muted); font-size: .9rem; font-style: normal;
-}
-.om #cartEmptyState::before { content: "🍵"; display: block; font-size: 2rem; margin-bottom: 6px; opacity: .8; }
-
-.om .cart-item {
-  display: flex; flex-direction: column; align-items: stretch; gap: 8px;
-  padding: 12px 0; border-bottom: 1px dashed var(--line);
-  background: none; border-radius: 0; box-shadow: none;
-}
-.om .cart-item:last-child { border-bottom: 0; }
-.om .cart-item-top { display: flex; justify-content: space-between; gap: 10px; font-weight: 700; font-size: .95rem; }
-.om .cart-item-top .unit-price { font-weight: 500; color: var(--muted); font-size: .78rem; white-space: nowrap; padding-top: 2px; }
-.om .cart-item-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.om .item-controls {
-  display: inline-flex; align-items: center; gap: 2px;
-  background: #f3eedf; border-radius: 999px; padding: 3px;
-}
-.om .item-controls button {
-  width: 36px; height: 36px; padding: 0;
-  border: 0; border-radius: 50%;
-  background: var(--paper); color: var(--g900);
-  font-size: 1.15rem; font-weight: 800; line-height: 1; cursor: pointer;
-  box-shadow: 0 1px 2px rgba(23,50,34,.15);
-  transition: transform .08s ease, background .15s ease;
-}
-.om .item-controls button:active { transform: scale(.9); }
-.om .item-controls button:hover { background: var(--g100); }
-.om .item-controls span { min-width: 30px; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; }
-.om .item-controls .remove-btn { background: transparent; box-shadow: none; margin-left: 2px; font-size: .95rem; }
-.om .item-controls .remove-btn:hover { background: var(--danger-soft); }
-.om .line-total { font-weight: 800; color: var(--g700); white-space: nowrap; font-variant-numeric: tabular-nums; }
-
-/* totals */
-.om .cart-summary { margin-top: 8px; padding-top: 12px; border-top: 2px dashed var(--line); font-size: .92rem; }
-.om .cart-summary-row { display: flex; justify-content: space-between; padding: 3px 0; color: #5d6657; font-variant-numeric: tabular-nums; }
-.om .cart-summary-row.discount { color: var(--danger); font-weight: 700; }
-.om .cart-summary-row.total {
-  margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line);
-  align-items: baseline; color: var(--ink);
-  font-family: var(--font-display); font-weight: 700; font-size: 1.6rem;
-}
-.om .cart-summary-row.total span:last-child { color: var(--g700); }
-
-/* fields */
-.om .field-label { display: block; margin: 12px 0 5px; font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-.om #customerName, .om #orderNote, .om .cash-others-row input {
-  width: 100%; box-sizing: border-box;
-  padding: 11px 13px; font-size: .92rem;
-  background: #faf6ea; border: 1.5px solid var(--line); border-radius: 13px;
-  transition: border-color .15s ease, box-shadow .15s ease;
-}
-.om #orderNote { height: 58px; min-height: 58px; resize: none; }
-.om #customerName:focus, .om #orderNote:focus, .om .cash-others-row input:focus {
-  outline: none; border-color: var(--g600); box-shadow: 0 0 0 4px rgba(61,116,73,.15);
+    activeOrderType = newType;
+    [...orderTypeTabs.children].forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    renderMenu(getCurrentAdminMode());
+    showOrderToast(
+      newType === "delivery" ? "🛵 Delivery pricing"
+      : newType === "event" ? "🎪 Event mode — sales will be tallied under Events"
+      : "🍽️ Dine In pricing"
+    );
+  });
 }
 
-/* actions */
-.om .cart-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
-.om .cart-actions button { order: 0; min-height: 50px; border-radius: 15px; font-size: .92rem; font-weight: 800; cursor: pointer; transition: all .15s ease; }
-.om #proceedPayment {
-  grid-column: 1 / -1; min-height: 58px; font-size: 1.05rem; letter-spacing: .01em;
-  color: #fff; border: 0;
-  background: linear-gradient(135deg, var(--g700), var(--g600));
-  box-shadow: 0 10px 20px rgba(46,91,59,.28);
-}
-.om #proceedPayment:hover { filter: brightness(1.08); transform: translateY(-1px); }
-.om #proceedPayment:active { transform: scale(.98); }
-.om #discountBtn { background: var(--paper); color: var(--g700); border: 1.5px solid var(--g600); }
-.om #discountBtn:hover { background: var(--g100); }
-.om #cancelOrder { background: var(--danger-soft); color: var(--danger); border: 1.5px solid transparent; text-decoration: none; }
-.om #cancelOrder:hover { background: var(--danger); color: #fff; }
-
-/* ---------- Modals ---------- */
-.om .modal {
-  position: fixed; inset: 0; z-index: 200;
-  align-items: center; justify-content: center; padding: 16px;
-  background: rgba(23,50,34,.5);
-  -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
-}
-.om .modal-content {
-  position: relative; box-sizing: border-box;
-  width: min(440px, 100%); max-height: 92vh; overflow-y: auto;
-  padding: 28px 24px 24px;
-  background: var(--paper); border-radius: 28px;
-  box-shadow: 0 30px 70px rgba(0,0,0,.35);
-  animation: om-modal .22s ease;
-}
-@keyframes om-modal { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
-.om .modal-content h3 {
-  margin: 0 40px 18px 0;
-  font-family: var(--font-display); font-size: 1.35rem; font-weight: 700; color: var(--g900);
-}
-.om .modal .close {
-  position: absolute; top: 16px; right: 16px;
-  width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
-  border-radius: 50%; background: var(--sand); color: var(--g900);
-  font-size: 1.4rem; line-height: 1; cursor: pointer; transition: background .15s ease;
-}
-.om .modal .close:hover { background: var(--leaf); }
-
-/* payment + discount choices */
-.om .payment-options, .om .discount-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.om .payment-btn, .om .discount-option {
-  min-height: 68px; padding: 12px 10px;
-  display: flex; align-items: center; justify-content: center; text-align: center;
-  background: var(--paper); color: var(--ink);
-  border: 1.5px solid var(--line); border-radius: 16px;
-  font-size: .9rem; font-weight: 700; line-height: 1.25; cursor: pointer;
-  transition: transform .1s ease, border-color .15s ease, background .15s ease;
-}
-.om .payment-btn:hover, .om .discount-option:hover { border-color: var(--g600); background: #f4f9ec; }
-.om .payment-btn:active, .om .discount-option:active { transform: scale(.97); }
-
-.om .discount-option.discount-free { background: #fdf0cf; border-color: #ecc66d; color: #7a5410; }
-.om .discount-option.discount-free:hover { background: #fae6b0; }
-.om .discount-option.discount-cookiedoh { background: #EED7A1; color: #6d4c1f; border-color: #d8b96e; }
-.om .discount-option.discount-cookiedoh:hover { background: #e6c780; }
-.om .discount-options .discount-free,
-.om .discount-options .discount-cookiedoh { grid-column: 1 / -1; min-height: 56px; }
-
-.om .payment-btn.payment-cookiedoh { background: #EED7A1; color: #6d4c1f; border-color: #d8b96e; }
-.om .payment-btn.payment-cookiedoh:hover { background: #e6c780; }
-/* Mala Bistro: cross-tenant payment method, settles Mon.
-   Same settlement pattern as Cookiedoh, but never carries a discount, so there
-   is deliberately NO .discount-option.discount-mala counterpart. */
-.om .payment-btn.payment-mala { background: #ffccbc; color: #a13800; border-color: #ff8a65; }
-.om .payment-btn.payment-mala:hover { background: #ffab91; }
-.om .payment-options .payment-cookiedoh,
-.om .payment-options .payment-mala { grid-column: 1 / -1; min-height: 56px; }
-
-.om #removeDiscountBtn {
-  width: 100%; margin-top: 14px; padding: 12px;
-  background: transparent; color: var(--danger);
-  border: 1.5px solid transparent; border-radius: 14px;
-  font-size: .88rem; font-weight: 700; cursor: pointer;
-}
-.om #removeDiscountBtn:hover { background: var(--danger-soft); }
-
-/* ---------- Cash modal ---------- */
-.om .cash-total-row {
-  display: flex; justify-content: space-between; align-items: baseline;
-  padding: 14px 18px; margin-bottom: 14px;
-  background: var(--g900); color: #fff; border-radius: 18px;
-}
-.om .cash-total-row span:first-child { font-size: .72rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--leaf); }
-.om .cash-total-row span:last-child { font-family: var(--font-display); font-size: 1.8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-
-.om .cash-denoms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
-.om .cash-denom-btn {
-  --note: var(--g600);
-  min-height: 56px; padding: 10px 6px;
-  background: var(--paper); color: var(--ink);
-  border: 1.5px solid var(--line); border-left: 7px solid var(--note);
-  border-radius: 12px; font-size: 1rem; font-weight: 800; cursor: pointer;
-  transition: transform .08s ease, background .12s ease;
-}
-.om .cash-denom-btn:hover { background: #f6f9ee; }
-.om .cash-denom-btn:active { transform: scale(.95); }
-/* Ringgit note colours */
-.om .cash-denom-btn[data-amount="1"]   { --note: #1e6fbf; }
-.om .cash-denom-btn[data-amount="5"]   { --note: #2e8b4f; }
-.om .cash-denom-btn[data-amount="10"]  { --note: #c4472f; }
-.om .cash-denom-btn[data-amount="20"]  { --note: #d9822b; }
-.om .cash-denom-btn[data-amount="50"]  { --note: #1c8a8a; }
-.om .cash-denom-btn[data-amount="100"] { --note: #7a4fb0; }
-
-.om .cash-others-row { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; margin-bottom: 14px; }
-.om .cash-others-row input { min-width: 0; }
-.om .cash-others-row button {
-  padding: 0 14px; min-height: 44px; white-space: nowrap;
-  background: var(--paper); color: var(--g700);
-  border: 1.5px solid var(--g600); border-radius: 13px;
-  font-size: .82rem; font-weight: 800; cursor: pointer;
-}
-.om .cash-others-row button:hover { background: var(--g100); }
-
-.om .cash-received-row {
-  display: flex; justify-content: space-between; padding: 10px 2px;
-  border-top: 2px dashed var(--line); font-size: .92rem; color: #5d6657;
-}
-.om .cash-received-row span:last-child { font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
-
-.om .cash-balance-row {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: 14px 16px; margin: 6px 0 16px; border-radius: 16px;
-  background: #efeadb; color: #6b7366;
-  font-size: 1rem; font-weight: 800; font-variant-numeric: tabular-nums;
-  transition: background .15s ease, color .15s ease;
-}
-.om .cash-balance-row.has-change { background: var(--g100); color: var(--g700); }
-.om .cash-balance-row.insufficient { background: var(--danger-soft); color: var(--danger); }
-
-.om .cash-modal-actions { display: flex; gap: 10px; }
-.om .cash-modal-actions button { flex: 1; min-height: 52px; border-radius: 15px; font-size: .95rem; font-weight: 800; cursor: pointer; }
-.om #cashClearBtn { background: var(--paper); border: 1.5px solid var(--line); color: #5d6657; }
-.om #cashClearBtn:hover { border-color: var(--danger); color: var(--danger); }
-.om #cashConfirmBtn { flex: 2; border: 0; color: #fff; background: linear-gradient(135deg, var(--g700), var(--g600)); }
-.om #cashConfirmBtn:hover:not(:disabled) { filter: brightness(1.08); }
-.om #cashConfirmBtn:disabled { background: #d8d2bf; color: #fff; cursor: not-allowed; }
-
-/* ---------- Receipt ---------- */
-.om #receiptContent {
-  position: relative; box-sizing: border-box;
-  width: min(340px, 92vw); margin-bottom: 8px; padding: 28px 24px 26px;
-  background: #fff; color: #222;
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.5;
-  border-radius: 6px 6px 0 0;
-  box-shadow: 0 24px 60px rgba(0,0,0,.35);
-  animation: om-modal .25s ease;
-}
-.om #receiptContent::after {   /* torn paper edge */
-  content: ""; position: absolute; left: 0; right: 0; bottom: -10px; height: 10px;
-  background:
-    linear-gradient(135deg, #fff 25%, transparent 25%) -6px 0 / 12px 12px,
-    linear-gradient(225deg, #fff 25%, transparent 25%) -6px 0 / 12px 12px;
-}
-.om .receipt-brand { text-align: center; font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; color: var(--g900); margin-bottom: 8px; }
-.om .receipt-header { text-align: center; padding-bottom: 12px; border-bottom: 1px dashed #bbb; }
-.om .receipt-body { padding: 12px 0; border-bottom: 1px dashed #bbb; }
-.om .receipt-body > div { padding: 2px 0; }
-.om .receipt-footer { padding-top: 12px; text-align: left; }
-.om .receipt-footer > div { margin-top: 8px; text-align: center; }
-.om .receipt-barcode {
-  height: 38px; margin: 14px 0 8px;
-  background: repeating-linear-gradient(90deg, #111 0 2px, transparent 2px 4px, #111 4px 5px, transparent 5px 8px, #111 8px 11px, transparent 11px 13px);
-}
-.om #closeReceiptModal {
-  display: block; width: 100%; margin-top: 14px; padding: 13px;
-  background: var(--g900); color: #fff; border: 0; border-radius: 12px;
-  font-family: var(--font-body); font-size: .95rem; font-weight: 800; cursor: pointer;
-}
-.om #closeReceiptModal:hover { background: var(--g700); }
-
-/* ---------- Toast ---------- */
-.om .toast {
-  position: fixed; left: 50%; bottom: 28px; z-index: 300;
-  max-width: calc(100vw - 32px);
-  padding: 13px 22px; border-radius: 999px;
-  background: var(--g900); color: #fff;
-  font-size: .9rem; font-weight: 600; text-align: center;
-  box-shadow: 0 12px 30px rgba(0,0,0,.3);
-  opacity: 0; pointer-events: none;
-  transform: translate(-50%, 16px);
-  transition: opacity .2s ease, transform .2s ease;
-}
-.om .toast.show { opacity: 1; transform: translate(-50%, 0); }
-
-/* ---------- Responsive ---------- */
-@media (max-width: 860px) {
-  .om .order-container { grid-template-columns: 1fr; }
-  .om .cart-panel { position: static; max-height: none; overflow: visible; }
-  .om .cart-list { max-height: none; }
-  .om .menu-toolbar-row { flex-direction: column; align-items: stretch; }
-  .om .order-type-tabs { display: flex; }
-  .om .order-type-tab { flex: 1 1 0; padding: 11px 6px; }
-  .om #priceControls { width: 100%; }
-  .om .admin-mode-tab { flex: 1 1 0; }
-}
-@media (max-width: 480px) {
-  .om .menu-items { grid-template-columns: repeat(2, 1fr); gap: 10px; }
-  .om .menu-item { height: 108px; padding: 12px; }
+// === Category filter tabs ===
+function setupMenuCategoryTabs() {
+  if (!menuCatTabs) return;
+  menuCatTabs.addEventListener("click", (e) => {
+    const btn = e.target.closest(".menu-cat-tab");
+    if (!btn) return;
+    [...menuCatTabs.children].forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    activeMenuCategoryFilter = btn.dataset.category;
+    renderMenu("view");
+  });
 }
 
-/* ---------- Hidden helpers (keep LAST; must not be !important — JS toggles inline display) ---------- */
-.om .hidden,
-.om .empty-state.hidden,
-.om .payment-options.hidden,
-.om .cart-summary-row.hidden,
-.om .modal.hidden { display: none; }
+// === Render Menu Items ===
+function renderMenu(mode = "view") {
+  if (mode === true) mode = "editPrices";
+  if (mode === false || mode == null) mode = "view";
 
-@media (prefers-reduced-motion: reduce) {
-  .om *, .om *::before, .om *::after { transition: none !important; animation: none !important; }
+  sampleMenu = JSON.parse(localStorage.getItem("menuItems")) || [];
+  menuContainer.innerHTML = "";
+
+  if (!sampleMenu.length) {
+    menuEmptyState.classList.remove("hidden");
+    return;
+  }
+
+  const visibleEntries = sampleMenu
+    .map((item, index) => ({ item, index }))
+    .filter(({ item }) => {
+      if (mode !== "view") return true;
+      if (activeMenuCategoryFilter === "all") return true;
+      return (item.category || "uncategorized") === activeMenuCategoryFilter;
+    });
+
+  if (mode === "view" && !visibleEntries.length) {
+    menuEmptyState.classList.remove("hidden");
+    menuEmptyState.textContent = "No drinks in this category yet.";
+    return;
+  }
+  menuEmptyState.classList.add("hidden");
+  menuEmptyState.textContent = "";
+  if (!menuEmptyState.innerHTML.trim()) {
+    menuEmptyState.innerHTML = `No menu yettt yet. Add your first drink in <a href="menu-recipes.html">Menu Recipes</a>.`;
+  }
+
+  visibleEntries.forEach(({ item, index }) => {
+    const div = document.createElement("div");
+    div.className = "menu-item";
+    div.dataset.index = index;
+    div.title = item.name;
+
+    if (item.color) {
+      div.style.backgroundColor = item.color;
+    }
+
+    if (mode === "editPrices") {
+      const isDelivery = activeOrderType === "delivery";
+      const label = isDelivery ? "Delivery" : "Dine In";
+      const priceValue = isDelivery
+        ? parseFloat(item.priceDelivery ?? item.price)
+        : parseFloat(item.price);
+      const inputClass = isDelivery ? "price-input-delivery" : "price-input";
+      div.innerHTML = `
+        <input
+              type="text"
+              value="${item.name.replace(/"/g, "&quot;")}"
+              class="name-input"
+              data-index="${index}"
+              aria-label="Name for ${item.name}">
+        <label class="price-edit-label">${label}
+          <span class="price-tag">RM <input
+              type="number"
+              step="0.01"
+              value="${priceValue.toFixed(2)}"
+              class="${inputClass}"
+              data-index="${index}"
+              aria-label="${label} price for ${item.name}"></span>
+        </label>
+      `;
+    } else if (mode === "reorder") {
+      div.classList.add("draggable-item");
+      div.draggable = true;
+      div.innerHTML = `
+        <span class="drag-handle" title="Drag to reorder">⠿</span>
+        <strong>${item.name}</strong>
+        <span class="price-tag">RM${getItemPrice(item).toFixed(2)}</span>
+      `;
+      attachDragHandlers(div, index);
+    } else {
+      const price = getItemPrice(item);
+      div.innerHTML = `
+        <strong>${item.name}</strong>
+        <span class="price-tag">RM${price.toFixed(2)}</span>
+      `;
+      div.tabIndex = 0;
+      div.setAttribute("role", "button");
+      div.setAttribute("aria-label", `Add ${item.name}, RM${price.toFixed(2)}, to cart`);
+      div.onclick = () => {
+        if (div.classList.contains("menu-item-unavailable")) {
+          showOrderToast(`${item.name} is sold out — not enough stock`);
+          return;
+        }
+        addToCart(index, div);
+      };
+      div.onkeydown = (e) => {
+        if (div.classList.contains("menu-item-unavailable")) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          addToCart(index, div);
+        }
+      };
+    }
+
+    attachColorPicker(div, index);
+
+    menuContainer.appendChild(div);
+  });
+
+  applyAvailabilityToRenderedMenu();
 }
+
+// === Color tag picker ===
+function attachColorPicker(div, index) {
+  const dot = document.createElement("button");
+  dot.type = "button";
+  dot.className = "color-dot-btn";
+  dot.title = "Set card color";
+  dot.setAttribute("aria-label", "Set card color");
+
+  const item = sampleMenu[index];
+  dot.style.backgroundColor = item.color || "#fff";
+  if (!item.color) dot.classList.add("color-dot-empty");
+
+  dot.addEventListener("click", (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+
+    document.querySelectorAll(".color-swatch-popover").forEach(p => p.remove());
+
+    const popover = document.createElement("div");
+    popover.className = "color-swatch-popover";
+
+    CARD_COLORS.forEach(color => {
+      const swatch = document.createElement("button");
+      swatch.type = "button";
+      swatch.className = "color-swatch";
+      swatch.style.backgroundColor = color.value;
+      swatch.title = color.name;
+      swatch.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        setCardColor(index, color.value);
+        popover.remove();
+      });
+      popover.appendChild(swatch);
+    });
+
+    const clearBtn = document.createElement("button");
+    clearBtn.type = "button";
+    clearBtn.className = "color-swatch color-swatch-clear";
+    clearBtn.title = "Clear color";
+    clearBtn.textContent = "✕";
+    clearBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      setCardColor(index, null);
+      popover.remove();
+    });
+    popover.appendChild(clearBtn);
+
+    div.appendChild(popover);
+
+    const closeOnOutsideClick = (ev) => {
+      if (!popover.contains(ev.target) && ev.target !== dot) {
+        popover.remove();
+        document.removeEventListener("click", closeOnOutsideClick);
+      }
+    };
+    setTimeout(() => document.addEventListener("click", closeOnOutsideClick), 0);
+  });
+
+  div.appendChild(dot);
+}
+
+function setCardColor(index, colorValue) {
+  sampleMenu = JSON.parse(localStorage.getItem("menuItems")) || [];
+  if (colorValue) {
+    sampleMenu[index].color = colorValue;
+  } else {
+    delete sampleMenu[index].color;
+  }
+  localStorage.setItem("menuItems", JSON.stringify(sampleMenu));
+
+  renderMenu(getCurrentAdminMode());
+  showOrderToast(colorValue ? "Card color updated" : "Card color cleared");
+}
+
+// === Drag & Drop reorder handlers ===
+function attachDragHandlers(div, index) {
+  div.addEventListener("dragstart", (e) => {
+    dragSrcIndex = index;
+    div.classList.add("dragging");
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", String(index));
+  });
+
+  div.addEventListener("dragend", () => {
+    div.classList.remove("dragging");
+    document
+      .querySelectorAll(".menu-item.drag-over")
+      .forEach((el) => el.classList.remove("drag-over"));
+  });
+
+  div.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    div.classList.add("drag-over");
+  });
+
+  div.addEventListener("dragleave", () => {
+    div.classList.remove("drag-over");
+  });
+
+  div.addEventListener("drop", (e) => {
+    e.preventDefault();
+    div.classList.remove("drag-over");
+
+    const targetIndex = index;
+    if (dragSrcIndex === null || dragSrcIndex === targetIndex) return;
+
+    const moved = sampleMenu.splice(dragSrcIndex, 1)[0];
+    sampleMenu.splice(targetIndex, 0, moved);
+    localStorage.setItem("menuItems", JSON.stringify(sampleMenu));
+
+    dragSrcIndex = null;
+    renderMenu("reorder");
+  });
+}
+
+// === Render Admin Controls (Edit Prices + Reorder Menu) ===
+function renderPriceEditorIfAdmin() {
+  const role = localStorage.getItem("mintchaRole");
+  if (role !== "admin") return;
+
+  priceControls.innerHTML = `
+    <button id="toggleEditPrices" class="admin-mode-tab">🖊️ Edit Menu</button>
+    <button id="toggleReorder" class="admin-mode-tab">🔀 Reorder Menu</button>
+  `;
+
+  let currentMode = "view";
+  const editBtn = document.getElementById("toggleEditPrices");
+  const reorderBtn = document.getElementById("toggleReorder");
+
+ editBtn.addEventListener("click", () => {
+    if (currentMode === "editPrices") {
+      const priceInputs = document.querySelectorAll(".price-input");
+      const deliveryPriceInputs = document.querySelectorAll(".price-input-delivery");
+      const nameInputs = document.querySelectorAll(".name-input");
+
+      for (const input of nameInputs) {
+        if (!input.value.trim()) {
+          alert("Item name can't be empty.");
+          return;
+        }
+      }
+
+      const renames = [];
+
+      nameInputs.forEach((input) => {
+        const idx = input.dataset.index;
+        const newName = input.value.trim();
+        const oldName = sampleMenu[idx].name;
+        if (newName !== oldName) renames.push({ oldName, newName });
+        sampleMenu[idx].name = newName;
+      });
+
+      priceInputs.forEach((input) => {
+        const idx = input.dataset.index;
+        const newPrice = parseFloat(input.value);
+        if (!isNaN(newPrice)) sampleMenu[idx].price = newPrice;
+      });
+
+      deliveryPriceInputs.forEach((input) => {
+        const idx = input.dataset.index;
+        const newPrice = parseFloat(input.value);
+        if (!isNaN(newPrice)) sampleMenu[idx].priceDelivery = newPrice;
+      });
+
+      localStorage.setItem("menuItems", JSON.stringify(sampleMenu));
+
+      currentMode = "view";
+      editBtn.textContent = "🖊️ Edit Menu";
+      editBtn.classList.remove("active-mode");
+      reorderBtn.disabled = false;
+      renderMenu("view");
+      showOrderToast(renames.length ? "Menu updated (name & price)" : "Prices saved");
+    } else {
+      currentMode = "editPrices";
+      editBtn.textContent = "💾 Save Menu";
+      editBtn.classList.add("active-mode");
+      reorderBtn.disabled = true;
+      renderMenu("editPrices");
+    }
+  });
+
+  reorderBtn.addEventListener("click", () => {
+    if (currentMode === "reorder") {
+      currentMode = "view";
+      reorderBtn.textContent = "🔀 Reorder Menu";
+      reorderBtn.classList.remove("active-mode");
+      editBtn.disabled = false;
+      renderMenu("view");
+    } else {
+      currentMode = "reorder";
+      reorderBtn.textContent = "✅ Done Reordering";
+      reorderBtn.classList.add("active-mode");
+      editBtn.disabled = true;
+      renderMenu("reorder");
+    }
+  });
+}
+
+// === Cart Functions ===
+function addToCart(index, cardEl) {
+  const selected = sampleMenu[index];
+
+  if (getRemainingAvailable(selected) <= 0) {
+    showOrderToast(`${selected.name} is sold out — not enough stock`);
+    applyAvailabilityToRenderedMenu();
+    return;
+  }
+
+  const price = getItemPrice(selected);
+  const existing = cart.find(i => i.name === selected.name);
+  if (existing) {
+    existing.qty++;
+  } else {
+    cart.push({ name: selected.name, price, qty: 1 });
+  }
+  updateCart();
+
+  if (cardEl) {
+    cardEl.classList.remove("just-added");
+    void cardEl.offsetWidth;
+    cardEl.classList.add("just-added");
+  }
+  showOrderToast(`${selected.name} added to cart`);
+}
+
+function removeFromCart(index) {
+  cart.splice(index, 1);
+  updateCart();
+}
+
+function increaseQty(index) {
+  const item = cart[index];
+  const menuItem = sampleMenu.find(m => m.name === item.name);
+  if (menuItem && getRemainingAvailable(menuItem) <= 0) {
+    showOrderToast(`No more ${item.name} available — out of stock`);
+    return;
+  }
+  cart[index].qty++;
+  updateCart();
+}
+
+function decreaseQty(index) {
+  if (cart[index].qty > 1) {
+    cart[index].qty--;
+  } else {
+    cart.splice(index, 1);
+  }
+  updateCart();
+}
+
+// === Discount Calculation (single source of truth) ===
+// NOTE: Mala Bistro deliberately has NO case here. It is a payment
+// method only — there is no "Mala Bistro" entry in the discount modal
+// (order-management.html), so appliedDiscount can never become that
+// value, and this switch has nothing to match even if it somehow did.
+function calculateDiscount(cartItems, discountLabel) {
+  const subtotal = cartItems.reduce((sum, i) => sum + i.price * i.qty, 0);
+  const totalQty = cartItems.reduce((sum, i) => sum + i.qty, 0);
+
+  let discountAmount = 0;
+
+  switch (discountLabel) {
+    case "5% Off":
+      discountAmount = subtotal * 0.05;
+      break;
+    case "10% Off":
+      discountAmount = subtotal * 0.10;
+      break;
+    case "20% Off":
+      discountAmount = subtotal * 0.20;
+      break;
+    case "Buy 2 Free 1":
+      if (totalQty >= 3) {
+        const freeCount = Math.floor(totalQty / 3);
+        const expanded = [];
+        cartItems.forEach(item => {
+          for (let i = 0; i < item.qty; i++) expanded.push(item.price);
+        });
+        expanded.sort((a, b) => a - b);
+        for (let i = 0; i < freeCount; i++) {
+          discountAmount += expanded[i];
+        }
+      }
+      break;
+      case "Free":
+      discountAmount = subtotal;
+      break;
+    case "Cookiedoh Combo (-RM1)":
+      // Cross-tenant promo: buy 2 cookies (Cookiedoh) + 1 drink (Mintcha),
+      // get RM2 off total — RM1 off is absorbed by each tenant. This is
+      // Mintcha's RM1 half; the cookies/other RM1 aren't in this system,
+      // so it's a flat RM1 off the drink order (cashier applies it when
+      // the customer redeems the combo).
+      discountAmount = 1;
+      break;
+  }
+
+  if (discountAmount > subtotal) discountAmount = subtotal;
+
+  return discountAmount;
+}
+
+// === Stock deduction + usage logging (runs once per completed sale) ===
+function deductStockForSaleAndLogUsage(cartItems) {
+  const stockList = JSON.parse(localStorage.getItem("mintcha_stock") || "[]");
+  const usageData = JSON.parse(localStorage.getItem("mintcha_usage") || "{}");
+  const todayKey = new Date().toISOString().split("T")[0];
+  if (!usageData[todayKey]) usageData[todayKey] = {};
+
+  const depletedItems = [];
+
+  cartItems.forEach(cartItem => {
+    const menuItem = sampleMenu.find(m => m.name === cartItem.name);
+    if (!menuItem || !Array.isArray(menuItem.ingredients)) return;
+
+    menuItem.ingredients.forEach(ing => {
+      const usedQty = (parseFloat(ing.qty) || 0) * cartItem.qty;
+      if (usedQty <= 0 || !ing.name) return;
+
+      const key = ing.name.trim();
+      if (!usageData[todayKey][key]) {
+        usageData[todayKey][key] = { total: 0, unit: ing.unit || "" };
+      }
+      usageData[todayKey][key].total += usedQty;
+
+      const stockItem = stockList.find(
+        s => (s.name || "").trim().toLowerCase() === key.toLowerCase()
+      );
+      if (!stockItem) return;
+
+      const conv = parseFloat(stockItem.conversionValue);
+      const deduction = conv && conv > 0 ? usedQty / conv : usedQty;
+
+      const before = parseFloat(stockItem.quantity) || 0;
+      const after = Math.max(0, before - deduction);
+      stockItem.quantity = after;
+
+      if (after <= 0 && before > 0) {
+        depletedItems.push(stockItem.name);
+      }
+    });
+  });
+
+  localStorage.setItem("mintcha_stock", JSON.stringify(stockList));
+  localStorage.setItem("mintcha_usage", JSON.stringify(usageData));
+
+  return depletedItems;
+}
+
+// === Update Cart ===
+function updateCart() {
+  if (!cart.length && appliedDiscount) {
+    appliedDiscount = null;
+  }
+
+  cartList.innerHTML = "";
+  let subtotal = 0;
+
+  if (!cart.length) {
+    cartEmptyState.classList.remove("hidden");
+  } else {
+    cartEmptyState.classList.add("hidden");
+  }
+
+  cart.forEach((item, idx) => {
+    const lineTotal = item.price * item.qty;
+    subtotal += lineTotal;
+    const div = document.createElement("div");
+    div.className = "cart-item";
+    div.innerHTML = `
+      <div class="cart-item-top">
+        <span class="item-name">${item.name}</span>
+        <span class="unit-price">RM${item.price.toFixed(2)} ea</span>
+      </div>
+      <div class="cart-item-bottom">
+        <div class="item-controls">
+          <button aria-label="Decrease quantity of ${item.name}" onclick="decreaseQty(${idx})">−</button>
+          <span>${item.qty}</span>
+          <button aria-label="Increase quantity of ${item.name}" onclick="increaseQty(${idx})">+</button>
+          <button class="remove-btn" aria-label="Remove ${item.name} from cart" onclick="removeFromCart(${idx})">🗑️</button>
+        </div>
+        <span class="line-total">RM${lineTotal.toFixed(2)}</span>
+      </div>
+    `;
+    cartList.appendChild(div);
+  });
+
+  const discountAmount = calculateDiscount(cart, appliedDiscount);
+  const total = subtotal - discountAmount;
+
+  summarySubtotal.textContent = `RM${subtotal.toFixed(2)}`;
+  summaryTotal.textContent = `RM${total.toFixed(2)}`;
+
+  if (appliedDiscount) {
+    discountLabelEl.textContent = appliedDiscount;
+    summaryDiscount.textContent = `-RM${discountAmount.toFixed(2)}`;
+    summaryDiscountRow.classList.remove("hidden");
+    summaryDiscountRow.style.display = "flex";
+  } else {
+    summaryDiscountRow.classList.add("hidden");
+    summaryDiscountRow.style.display = "none";
+    summaryDiscount.textContent = "-RM0.00";
+    discountLabelEl.textContent = "";
+  }
+
+  applyAvailabilityToRenderedMenu();
+}
+
+// === Discount Modal Handling ===
+discountBtn?.addEventListener("click", () => {
+  discountModal.style.display = "flex";
+});
+
+closeDiscountModal?.addEventListener("click", () => {
+  discountModal.style.display = "none";
+});
+
+discountOptions.forEach(button => {
+  button.addEventListener("click", () => {
+    if (appliedDiscount) {
+      alert(`A discount (${appliedDiscount}) is already applied! Remove it first.`);
+      return;
+    }
+
+    const type = button.dataset.type;
+    const totalQty = cart.reduce((sum, i) => sum + i.qty, 0);
+
+    switch (type) {
+      case "buy2free1":
+        if (totalQty < 3)
+          return alert("❌ Buy 2 Free 1 requires at least 3 items.");
+        appliedDiscount = "Buy 2 Free 1";
+        break;
+      case "5off":
+        appliedDiscount = "5% Off";
+        break;
+      case "10off":
+        appliedDiscount = "10% Off";
+        break;
+      case "20off":
+        appliedDiscount = "20% Off";
+        break;
+        case "free":
+        appliedDiscount = "Free";
+        break;
+      case "cookiedoh":
+        appliedDiscount = "Cookiedoh Combo (-RM1)";
+        break;
+    }
+
+    updateCart();
+    showOrderToast(`${appliedDiscount} applied`);
+    discountModal.style.display = "none";
+  });
+});
+
+removeDiscountBtn?.addEventListener("click", () => {
+  if (!appliedDiscount) return alert("No discount applied.");
+  appliedDiscount = null;
+  updateCart();
+  showOrderToast("Discount removed");
+  discountModal.style.display = "flex";
+});
+
+// === Cancel Order ===
+cancelOrder?.addEventListener("click", () => {
+  if (!cart.length) return;
+  if (!confirm("Clear this order? This can't be undone.")) return;
+  cart = [];
+  resetDiscount();
+  updateCart();
+  showOrderToast("Order cleared");
+});
+
+function resetDiscount() {
+  appliedDiscount = null;
+}
+
+function generateOrderId() {
+  const today = new Date().toISOString().split("T")[0];
+  const key = `mintcha_order_id_${today}`;
+  let currentNumber = parseInt(localStorage.getItem(key) || "0", 10);
+  currentNumber++;
+  localStorage.setItem(key, currentNumber);
+  return `ORD-${String(currentNumber).padStart(4, "0")}`;
+}
+
+// === Current order total helper (subtotal - discount) ===
+function getCurrentOrderTotal() {
+  const subtotal = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+  const discountAmount = calculateDiscount(cart, appliedDiscount);
+  return Math.max(0, subtotal - discountAmount);
+}
+
+// === Finalize a sale for any payment method ===
+// Top-level function. Previously this was declared *inside* the
+// DOMContentLoaded handler below, which is exactly why Cash payments were
+// broken: cashConfirmBtn's click listener lives at the top level of the
+// script and had no way to see a function scoped inside that other
+// callback — clicking "Confirm Payment" silently threw
+// "finalizeSale is not defined". Everything this function touches (cart,
+// appliedDiscount, activeOrderType, receiptContent, receiptModal,
+// generateOrderId, deductStockForSaleAndLogUsage, renderMenu,
+// getCurrentAdminMode) was already top-level, so hoisting it up here is safe.
+function finalizeSale(method, cashInfo = null) {
+  try {
+    const customer = document.getElementById("customerName").value || "Walk-in";
+    const note = document.getElementById("orderNote").value;
+    const orderId = generateOrderId();
+    const now = new Date();
+    const options = { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false };
+    const dateStr = now.toLocaleString("en-MY", options);
+
+    const cashier = localStorage.getItem("mintchaUser") || "Unknown";
+    // "Event" sales use Dine In prices and payment methods, but are saved with
+    // orderType "Event" so the Dashboard can tally them in the Events box.
+    const orderTypeLabel =
+      activeOrderType === "delivery" ? "Delivery"
+      : activeOrderType === "event" ? "Event"
+      : "Dine In";
+
+    let subtotal = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+    const discountAmount = calculateDiscount(cart, appliedDiscount);
+    const total = subtotal - discountAmount;
+
+    const itemList = cart.map(i => `<div>${i.qty} × ${i.name} - RM${(i.qty * i.price).toFixed(2)}</div>`).join('');
+
+    const cashReceiptBlock = cashInfo ? `
+          <div><strong>Cash Received:</strong> RM${cashInfo.received.toFixed(2)}</div>
+          <div><strong>Change Given:</strong> RM${cashInfo.change.toFixed(2)}</div>
+    ` : "";
+
+    // Cookiedoh collects the money at their counter on our behalf and
+    // settles with us every Monday — flag that clearly on the receipt
+    // so the cashier/customer know this sale isn't cash-in-drawer today.
+    const cookiedohReceiptBlock = method === "Cookiedoh" ? `
+          <div><strong>Settlement:</strong> Collected by Cookiedoh — paid to Mintcha every Monday</div>
+    ` : "";
+
+    // Mala Bistro: same cross-tenant settlement pattern as Cookiedoh —
+    // they collect the payment on our behalf and settle with us every
+    // Monday. Unlike Cookiedoh, this payment method has no discount
+    // attached anywhere (no entry in the discount modal, no case in
+    // calculateDiscount()), so this block only ever handles the
+    // settlement note, never a discount.
+    const malaReceiptBlock = method === "Mala Bistro" ? `
+          <div><strong>Settlement:</strong> Collected by Mala Bistro — paid to Mintcha every Monday</div>
+    ` : "";
+
+    receiptContent.innerHTML = `
+      <div class="receipt-brand">🍃 Mintcha</div>
+      <div class="receipt-header">
+        <div><strong>${dateStr}</strong></div>
+        <div>Order ID: ${orderId}</div>
+        <div>Order Type: ${orderTypeLabel}</div>
+        <div>Cashier: ${cashier}</div>
+      </div>
+      <div class="receipt-body">
+        ${itemList}
+        <div><em>Note:</em> ${note || '-'}</div>
+        <div><strong>Discount:</strong> ${appliedDiscount || 'None'}</div>
+        <div><strong>Payment:</strong> ${method}</div>
+      </div>
+      <div class="receipt-footer">
+        <strong>Subtotal:</strong> RM${subtotal.toFixed(2)}<br>
+        <strong>Discount:</strong> -RM${discountAmount.toFixed(2)}<br>
+        <strong>Total:</strong> RM${total.toFixed(2)}<br>
+        ${cashReceiptBlock}
+        ${cookiedohReceiptBlock}
+        ${malaReceiptBlock}
+        <div class="receipt-barcode"></div>
+        <div>#TeamRumput VS #TeamMint 💚</div>
+        <button id="closeReceiptModal">OK</button>
+      </div>
+    `;
+
+    const sale = {
+      id: orderId,
+      date: dateStr,
+      cashier,
+      customer,
+      note,
+      orderType: orderTypeLabel,
+      items: [...cart],
+      paymentMethod: method,
+      subtotal,
+      discountType: appliedDiscount || "None",
+      discountAmount,
+      total,
+      status: "Pending",
+      ...(cashInfo ? { cashReceived: cashInfo.received, changeGiven: cashInfo.change } : {}),
+      // Only present for Cookiedoh sales — Cookiedoh holds the cash and
+      // settles with Mintcha weekly, so these need to be tracked as
+      // outstanding until they pay up on Monday.
+      ...(method === "Cookiedoh" ? { settlementStatus: "Owed by Cookiedoh", settlementDay: "Monday" } : {}),
+      // Same idea for Mala Bistro — a second, independent cross-tenant
+      // partner that also settles Monday. Kept as its own condition
+      // (rather than merged into the Cookiedoh one) so each partner's
+      // settlementStatus text stays correctly attributed.
+      ...(method === "Mala Bistro" ? { settlementStatus: "Owed by Mala Bistro", settlementDay: "Monday" } : {})
+    };
+
+    const allSales = JSON.parse(localStorage.getItem("mintcha_sales") || "[]");
+    allSales.unshift(sale);
+    localStorage.setItem("mintcha_sales", JSON.stringify(allSales));
+
+    const depletedItems = deductStockForSaleAndLogUsage(cart);
+    if (depletedItems.length) {
+      showOrderToast(`⚠️ Now out of stock: ${depletedItems.join(", ")}`);
+    }
+
+    renderMenu(getCurrentAdminMode());
+
+    document.getElementById("closeReceiptModal").onclick = () => {
+      receiptModal.style.display = "none";
+    };
+
+    receiptModal.style.display = "flex";
+  } catch (err) {
+    console.error("Payment/save failed:", err);
+    showOrderToast("Something went wrong saving the order");
+  } finally {
+    cart = [];
+    resetDiscount();
+    updateCart();
+    document.getElementById("customerName").value = "";
+    document.getElementById("orderNote").value = "";
+    paymentModal.style.display = "none";
+  }
+}
+
+// === Cash Payment Modal ===
+function updateCashModalDisplay() {
+  const total = getCurrentOrderTotal();
+  const balance = cashAmountReceived - total;
+
+  cashReceivedDisplay.textContent = `RM${cashAmountReceived.toFixed(2)}`;
+
+  if (cashAmountReceived <= 0) {
+    cashBalanceRow.classList.remove("insufficient", "has-change");
+    cashBalanceLabel.textContent = "Balance";
+    cashBalanceDisplay.textContent = `RM${total.toFixed(2)}`;
+    cashConfirmBtn.disabled = true;
+  } else if (balance < 0) {
+    cashBalanceRow.classList.add("insufficient");
+    cashBalanceRow.classList.remove("has-change");
+    cashBalanceLabel.textContent = "Still Owing";
+    cashBalanceDisplay.textContent = `RM${Math.abs(balance).toFixed(2)}`;
+    cashConfirmBtn.disabled = true;
+  } else {
+    cashBalanceRow.classList.remove("insufficient");
+    cashBalanceRow.classList.add("has-change");
+    cashBalanceLabel.textContent = "Change Due";
+    cashBalanceDisplay.textContent = `RM${balance.toFixed(2)}`;
+    cashConfirmBtn.disabled = false;
+  }
+}
+
+function openCashModal() {
+  cashAmountReceived = 0;
+  cashOthersInput.value = "";
+  cashTotalDue.textContent = `RM${getCurrentOrderTotal().toFixed(2)}`;
+  updateCashModalDisplay();
+  paymentModal.style.display = "none";
+  cashPaymentModal.style.display = "flex";
+}
+
+function closeCashPaymentModal() {
+  cashPaymentModal.style.display = "none";
+  cashAmountReceived = 0;
+}
+
+cashDenoms?.addEventListener("click", (e) => {
+  const btn = e.target.closest(".cash-denom-btn");
+  if (!btn) return;
+  cashAmountReceived += parseFloat(btn.dataset.amount) || 0;
+  updateCashModalDisplay();
+});
+
+cashOthersAddBtn?.addEventListener("click", () => {
+  const val = parseFloat(cashOthersInput.value);
+  if (isNaN(val) || val <= 0) {
+    showOrderToast("Enter a valid amount first");
+    return;
+  }
+  cashAmountReceived += val;
+  cashOthersInput.value = "";
+  updateCashModalDisplay();
+});
+
+cashOthersInput?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    cashOthersAddBtn.click();
+  }
+});
+
+cashExactBtn?.addEventListener("click", () => {
+  cashAmountReceived = getCurrentOrderTotal();
+  updateCashModalDisplay();
+});
+
+cashClearBtn?.addEventListener("click", () => {
+  cashAmountReceived = 0;
+  updateCashModalDisplay();
+});
+
+closeCashModal?.addEventListener("click", () => {
+  closeCashPaymentModal();
+});
+
+cashConfirmBtn?.addEventListener("click", () => {
+  const total = getCurrentOrderTotal();
+  if (cashAmountReceived < total) return;
+
+  const change = cashAmountReceived - total;
+  finalizeSale("Cash", { received: cashAmountReceived, change });
+  closeCashPaymentModal();
+});
+
+// === INIT ===
+document.addEventListener("DOMContentLoaded", () => {
+  if (!requireAuth()) return;
+
+  renderMenu();
+  renderPriceEditorIfAdmin();
+  setupMenuCategoryTabs();
+  setupOrderTypeTabs();
+
+  const user = localStorage.getItem("mintchaUser");
+
+  const cashierDisplay = document.getElementById("currentCashier");
+  if (cashierDisplay) cashierDisplay.textContent = user;
+
+  updateCart();
+
+  proceedPayment.addEventListener("click", () => {
+    if (cart.length === 0) return alert("Cart is empty!");
+
+    // Dine In: Cash/QR/eWallet/Card/Cookiedoh/Mala Bistro. Delivery: Shopee Food/Grab Food only.
+    const isDelivery = activeOrderType === "delivery";
+    dineInPaymentOptions?.classList.toggle("hidden", isDelivery);
+    deliveryPaymentOptions?.classList.toggle("hidden", !isDelivery);
+
+    paymentModal.style.display = "flex";
+  });
+
+  closePaymentModal.addEventListener("click", () => {
+    paymentModal.style.display = "none";
+  });
+
+  paymentButtons.forEach(button => {
+    button.addEventListener("click", () => {
+      const method = button.dataset.method;
+
+      // Cash needs the denomination/change modal first — it finalizes the
+      // sale itself (via finalizeSale) once "Confirm Payment" is tapped.
+      if (method === "Cash") {
+        openCashModal();
+        return;
+      }
+
+      finalizeSale(method);
+    });
+  });
+});
