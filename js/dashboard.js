@@ -1,4 +1,4 @@
-console.log("[dashboard.js] v9 loaded — Events box (appears only when an event sale exists) replaces Coffee box; Mala Bistro (no-discount, settles Mon) added alongside Cookiedoh + Shopee/Grab delivery split + servings-based low stock alerts + renamed-item fix tool + auth guard active");
+console.log("[dashboard.js] v9 loaded — Events box (from the Event order-type tab; only appears when an event sale exists) replaces Coffee box; Mala Bistro (no-discount, settles Mon) added alongside Cookiedoh + Shopee/Grab delivery split + servings-based low stock alerts + renamed-item fix tool + auth guard active");
 
 document.addEventListener("DOMContentLoaded", () => {
   if (!requireAuth()) return;
@@ -48,13 +48,6 @@ document.addEventListener("DOMContentLoaded", () => {
   // 1-cup order with 1 add-on shows up as "2" in Total Transaction.
   function isAddOn(name) {
     return typeof name === "string" && name.trim().startsWith("+");
-  }
-
-  // Escape user-typed text (e.g. an event name) before putting it in innerHTML
-  function escapeHtml(str) {
-    return String(str).replace(/[&<>"']/g, ch => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-    }[ch]));
   }
 
   // Load stock from localStorage
@@ -460,14 +453,15 @@ document.addEventListener("DOMContentLoaded", () => {
     return sale.paymentMethod === "Grab Food";
   }
 
-  // A sale is an Event sale if the cashier typed an event name on it in
-  // Order Management (sale.eventName). The Events box on the Dashboard only
-  // renders when at least one such sale exists in the selected range, so
-  // on normal days it simply doesn't appear. Checked AFTER the partner /
-  // delivery payment methods above, so Cookiedoh / Mala Bistro / Shopee /
-  // Grab sales still reconcile 1:1 against what those parties report.
+  // A sale is an Event sale if it was rung up under the "Event" tab in
+  // Order Management (saved as sale.orderType === "Event"). The Events box
+  // on the Dashboard only renders when at least one such sale exists in the
+  // selected range, so on normal days it simply doesn't appear. Checked
+  // AFTER the partner / delivery payment methods above, so Cookiedoh /
+  // Mala Bistro / Shopee / Grab sales still reconcile 1:1 against what
+  // those parties report.
   function isEventSale(sale) {
-    return !!(sale.eventName && String(sale.eventName).trim());
+    return sale.orderType === "Event";
   }
 
   // Single source of truth for which bucket a sale's items get tallied
@@ -677,14 +671,12 @@ document.addEventListener("DOMContentLoaded", () => {
       // dine-in categories above or with Cookiedoh/Mala Bistro.
       shopee: { cups: 0, revenue: 0, discount: 0, drinks: {} },
       grab: { cups: 0, revenue: 0, discount: 0, drinks: {} },
-      // Sales tagged with an event name at checkout (see isEventSale).
-      // The Events box only renders when this has cups > 0.
+      // Sales rung up under the Event tab (see isEventSale). The Events box
+      // only renders when this has cups > 0.
       events: { cups: 0, revenue: 0, discount: 0, drinks: {} }
     };
-    const eventNames = new Set();
 
     rangeSales.forEach(sale => {
-      if (isEventSale(sale)) eventNames.add(String(sale.eventName).trim());
       totalRevenue += parseFloat(sale.total || 0);
       totalSubtotal += parseFloat(sale.subtotal || 0);
       totalDiscountAmount += parseFloat(sale.discountAmount || 0);
@@ -851,7 +843,6 @@ document.addEventListener("DOMContentLoaded", () => {
       <span class="cat-badge cat-events">🎪 Events</span>
       <span class="category-cups">${categoryTotals.events.cups}</span>
       <span class="category-sub">RM${categoryTotals.events.revenue.toFixed(2)}</span>
-      <span class="category-sub">${[...eventNames].map(escapeHtml).join(", ")}</span>
       ${categoryTotals.events.discount > 0 ? `<span class="category-discount">-RM${categoryTotals.events.discount.toFixed(2)} discount</span>` : ""}
       ${renderCategoryDrinksList(categoryTotals.events.drinks)}
     </div>

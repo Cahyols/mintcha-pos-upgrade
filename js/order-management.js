@@ -11,7 +11,7 @@ let dragSrcIndex = null;
 let activeMenuCategoryFilter = "matcha";
 
 // === Order type state (Dine In / Delivery) ===
-let activeOrderType = "dineIn"; // "dineIn" | "delivery"
+let activeOrderType = "dineIn"; // "dineIn" | "delivery" | "event"
 
 // === Cash payment state ===
 let cashAmountReceived = 0;
@@ -184,8 +184,12 @@ function setupOrderTypeTabs() {
     const newType = btn.dataset.ordertype;
     if (newType === activeOrderType) return;
 
-    if (cart.length) {
-      const label = newType === "delivery" ? "Delivery" : "Dine In";
+    // Event sales use Dine In pricing, so only switching to/from Delivery
+    // changes prices. Switching between Dine In <-> Event keeps the cart.
+    const priceBasisChanges = (newType === "delivery") !== (activeOrderType === "delivery");
+
+    if (cart.length && priceBasisChanges) {
+      const label = newType === "delivery" ? "Delivery" : newType === "event" ? "Event" : "Dine In";
       const ok = confirm(
         `Switch to ${label}? Dine In and Delivery can have different prices, so your current cart will be cleared.`
       );
@@ -199,7 +203,11 @@ function setupOrderTypeTabs() {
     [...orderTypeTabs.children].forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
     renderMenu(getCurrentAdminMode());
-    showOrderToast(newType === "delivery" ? "🛵 Delivery pricing" : "🍽️ Dine In pricing");
+    showOrderToast(
+      newType === "delivery" ? "🛵 Delivery pricing"
+      : newType === "event" ? "🎪 Event mode — sales will be tallied under Events"
+      : "🍽️ Dine In pricing"
+    );
   });
 }
 
@@ -833,16 +841,18 @@ function finalizeSale(method, cashInfo = null) {
   try {
     const customer = document.getElementById("customerName").value || "Walk-in";
     const note = document.getElementById("orderNote").value;
-    // Optional: if filled in, this sale is tallied under the Dashboard's
-    // "Events" box (which only appears when an event sale exists).
-    const eventName = (document.getElementById("eventName")?.value || "").trim();
     const orderId = generateOrderId();
     const now = new Date();
     const options = { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false };
     const dateStr = now.toLocaleString("en-MY", options);
 
     const cashier = localStorage.getItem("mintchaUser") || "Unknown";
-    const orderTypeLabel = activeOrderType === "delivery" ? "Delivery" : "Dine In";
+    // "Event" sales use Dine In prices and payment methods, but are saved with
+    // orderType "Event" so the Dashboard can tally them in the Events box.
+    const orderTypeLabel =
+      activeOrderType === "delivery" ? "Delivery"
+      : activeOrderType === "event" ? "Event"
+      : "Dine In";
 
     let subtotal = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
     const discountAmount = calculateDiscount(cart, appliedDiscount);
@@ -882,7 +892,6 @@ function finalizeSale(method, cashInfo = null) {
       </div>
       <div class="receipt-body">
         ${itemList}
-        ${eventName ? `<div><strong>Event:</strong> ${eventName.replace(/</g, "&lt;")}</div>` : ""}
         <div><em>Note:</em> ${note || '-'}</div>
         <div><strong>Discount:</strong> ${appliedDiscount || 'None'}</div>
         <div><strong>Payment:</strong> ${method}</div>
@@ -906,7 +915,6 @@ function finalizeSale(method, cashInfo = null) {
       cashier,
       customer,
       note,
-      ...(eventName ? { eventName } : {}),
       orderType: orderTypeLabel,
       items: [...cart],
       paymentMethod: method,
@@ -952,8 +960,6 @@ function finalizeSale(method, cashInfo = null) {
     updateCart();
     document.getElementById("customerName").value = "";
     document.getElementById("orderNote").value = "";
-    const eventNameEl = document.getElementById("eventName");
-    if (eventNameEl) eventNameEl.value = "";
     paymentModal.style.display = "none";
   }
 }
