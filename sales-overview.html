@@ -3,13 +3,240 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="theme-color" content="#12140e" />
   <title>Sales Overview – Mintcha POS</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
+
+  <!-- Shared styles first (sidebar layout, hamburger toggle), then this page's redesign (inline below) -->
   <link rel="stylesheet" href="css/style.css" />
+  <style>
+/* ==========================================================================
+   Mintcha POS — Sales Overview
+   Same flat, dense system as Order Management + Dashboard. Everything scoped
+   under body.om so no other page is touched.
+   ========================================================================== */
+
+.om {
+  --bg:       #e7e6dc;
+  --surface:  #f7f6ef;
+  --ink:      #12140e;
+  --ink-2:    #4a4e41;
+  --muted:    #7b7f71;
+  --rule:     #cdcbbd;
+  --line:     #b3b2a2;
+  --sage:     #d9dcc6;
+  --accent:   #b8d336;
+  --danger:   #b3261e;
+  --warn:     #d9822b;
+  --font-body: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  -webkit-tap-highlight-color: transparent;
+}
+.om * { font-family: inherit; }
+.om button, .om input, .om select, .om textarea { font: inherit; color: inherit; }
+.om button { touch-action: manipulation; }
+.om :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+/* ---------- App shell: one screen tall; the table scrolls inside its card ---------- */
+.om .container { height: 100vh; height: 100dvh; }
+.om .dashboard.page {
+  min-width: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden;
+  padding: 14px 20px 16px; background: none;
+}
+.om .dashboard-header { display: flex; align-items: center; gap: 14px; margin: 0 0 12px; padding: 0; min-height: 44px; }
+@media (max-width: 1800px) { .om .dashboard-header { padding-left: 58px; } }
+.om .dashboard-header h1 { margin: 0; font-size: 1.3rem; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; }
+
+/* ---------- Sidebar ---------- */
+.om .sidebar { background: var(--ink); color: #d9dccd; }
+.om .sidebar .brand { margin-bottom: 1.5rem; font-size: 1.35rem; font-weight: 800; letter-spacing: .02em; color: #fff; }
+.om .sidebar .section-title { font-size: .68rem; letter-spacing: .14em; opacity: .55; font-family: var(--font-mono); text-transform: uppercase; }
+.om .nav-section li, .om .nav-section li:hover, .om .nav-section li.active { background: none; padding: 0; border-radius: 0; margin-bottom: 2px; }
+.om .sidebar a { padding: 9px 10px; border-radius: 3px; color: #d9dccd; font-weight: 600; font-size: .92rem; }
+.om .sidebar a:hover { background: rgba(255,255,255,.1); color: #fff; }
+.om .sidebar li.active a { background: var(--accent); color: var(--ink); font-weight: 700; }
+.om .sidebar .bold { color: var(--accent); font-weight: 700; font-family: var(--font-mono); font-size: .85rem; }
+.om .hamburger-btn { background: var(--ink); color: #fff; border-radius: 3px; box-shadow: none; }
+.om .hamburger-btn:hover { background: var(--ink-2); }
+
+/* ---------- Filters ---------- */
+.om .filters-card {
+  flex: none; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; margin: 0 0 10px; padding: 12px 14px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 3px;
+}
+.om .filter-field { display: flex; flex-direction: column; gap: 4px; min-width: 130px; flex: 1 1 140px; max-width: 220px; }
+.om .filter-field label { font-family: var(--font-mono); font-size: .64rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); }
+.om .filter-field input, .om .filter-field select {
+  min-height: 40px; padding: 0 10px; background: #fff; border: 1px solid var(--ink-2); border-radius: 3px; font-size: .88rem;
+}
+.om .filter-field input:focus, .om .filter-field select:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.om .filter-actions { display: flex; gap: 8px; margin-left: auto; }
+.om .btn {
+  min-height: 40px; padding: 0 18px; border-radius: 3px; cursor: pointer;
+  font-size: .8rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+}
+.om .btn-primary { background: var(--accent); border: 1px solid var(--ink); color: var(--ink); }
+.om .btn-primary:hover { background: var(--ink); color: var(--accent); }
+.om .btn-ghost { background: transparent; border: 1px solid var(--ink); color: var(--ink); }
+.om .btn-ghost:hover { background: var(--ink); color: #fff; }
+
+/* ---------- Admin tools row (buttons injected by JS) ---------- */
+.om .export-controls { flex: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.om .export-controls:empty { display: none; }
+.om .export-controls .admin-btn, .om .export-controls .export-btn {
+  min-height: 36px; padding: 0 12px; margin: 0; border: 1px dashed var(--ink-2); border-radius: 3px; background: transparent; color: var(--ink-2);
+  font-size: .76rem; font-weight: 700; letter-spacing: .02em; cursor: pointer; box-shadow: none;
+}
+.om .export-controls .admin-btn:hover:not(:disabled) { border-style: solid; border-color: var(--ink); background: var(--surface); color: var(--ink); }
+/* JS gives destructive/maintenance buttons inline fills; keep them flat and square */
+.om .export-controls .admin-btn[style*="background-color"] { border: 1px solid rgba(0,0,0,.35); }
+
+/* ---------- Table card ---------- */
+.om .table-card {
+  flex: 1; min-height: 0; display: flex; flex-direction: column;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 3px; overflow: hidden;
+}
+.om .table-wrap { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; }
+.om #salesTable { width: 100%; min-width: 1120px; border-collapse: separate; border-spacing: 0; font-size: .86rem; }
+.om #salesTable thead th {
+  position: sticky; top: 0; z-index: 2; padding: 10px 10px; text-align: left; white-space: nowrap;
+  background: var(--sage); color: var(--ink); border-bottom: 1px solid var(--line);
+  font-family: var(--font-mono); font-size: .66rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+}
+.om #salesTable tbody td { padding: 9px 10px; vertical-align: top; background: #fff; border-bottom: 1px solid var(--rule); color: var(--ink); }
+.om #salesTable tbody tr:hover td { background: #fafaf4; }
+.om #salesTable td:nth-child(1), .om #salesTable td:nth-child(2), .om #salesTable td:nth-child(3),
+.om #salesTable td:nth-child(4), .om #salesTable td:nth-child(9) { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.om #salesTable td:nth-child(1) { color: var(--muted); }
+.om #salesTable td:nth-child(2) { font-weight: 600; }
+.om #salesTable td:nth-child(9) { font-weight: 600; text-align: right; }
+.om #salesTable th:nth-child(9) { text-align: right; }
+.om #salesTable td ul { list-style: none; margin: 0; padding: 0; min-width: 190px; }
+.om #salesTable td li { padding: 1px 0; line-height: 1.3; }
+.om #salesTable tr.refunded-row td { background: #f7e6e3; color: var(--muted); }
+.om #salesTable tr.refunded-row td:nth-child(9) { text-decoration: line-through; }
+.om #salesTable tr.refunded-row td:nth-child(2) { box-shadow: inset 6px 0 0 var(--danger); }
+
+.om #salesTable .delete-sale-btn, .om #salesTable .print-receipt-btn {
+  min-height: 32px; padding: 0 10px; border-radius: 3px; font-size: .72rem; font-weight: 700; letter-spacing: .03em; cursor: pointer; white-space: nowrap; box-shadow: none;
+}
+.om #salesTable .print-receipt-btn { background: transparent; border: 1px solid var(--ink); color: var(--ink); }
+.om #salesTable .print-receipt-btn:hover { background: var(--ink); color: #fff; }
+.om #salesTable .delete-sale-btn { border: 1px solid var(--danger); background: transparent !important; color: var(--danger) !important; }
+.om #salesTable .delete-sale-btn:hover { background: var(--danger) !important; color: #fff !important; }
+
+/* ---------- Pagination ---------- */
+.om .pagination { flex: none; display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 12px; background: var(--surface); border-top: 1px solid var(--line); }
+.om .pagination:empty { display: none; }
+.om .pagination button {
+  min-width: 34px; height: 34px; padding: 0 8px; background: transparent; border: 1px solid var(--line); border-radius: 3px;
+  font-family: var(--font-mono); font-size: .8rem; font-weight: 600; cursor: pointer;
+}
+.om .pagination button:hover { border-color: var(--ink); }
+.om .pagination button.active { background: var(--accent); border-color: var(--ink); color: var(--ink); font-weight: 800; }
+
+/* ---------- Modals ---------- */
+.om .modal, .om #receiptModal {
+  position: fixed; inset: 0; width: auto; height: auto; z-index: 1200; padding: 16px; overflow: auto;
+  display: none; align-items: center; justify-content: center; background: rgba(18,20,14,.5);
+}
+.om .modal.is-open { display: flex; }
+.om .modal-content {
+  position: relative; width: min(560px, 100%); max-height: 92vh; margin: 0; padding: 22px 20px 20px; overflow-y: auto;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 3px; text-align: left; box-shadow: 0 20px 50px rgba(0,0,0,.25);
+}
+.om .modal-content.wide { width: min(780px, 100%); }
+.om .modal-content h3 { margin: 0 40px 16px 0; font-family: var(--font-mono); font-size: .78rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; }
+.om .modal .close {
+  position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; float: none;
+  display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 3px; background: transparent;
+  font-size: 1.3rem; line-height: 1; cursor: pointer;
+}
+.om .modal .close:hover { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+.om .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin-bottom: 12px; }
+.om .form-grid .full { grid-column: 1 / -1; }
+.om .form-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.om .form-field label, .om .items-label { font-family: var(--font-mono); font-size: .64rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); }
+.om .form-field input, .om .form-field select, .om .sale-item-row input {
+  min-width: 0; min-height: 40px; padding: 0 10px; background: #fff; border: 1px solid var(--ink-2); border-radius: 3px; font-size: .88rem;
+}
+.om .form-field input:focus, .om .form-field select:focus, .om .sale-item-row input:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.om .items-label { display: block; margin: 4px 0 6px; }
+.om .sale-item-row { display: grid; grid-template-columns: 70px 1fr 110px 36px; gap: 6px; margin-bottom: 6px; }
+.om .sale-item-row .item-price, .om .sale-item-row .item-qty { font-family: var(--font-mono); }
+.om .remove-item-row-btn { border: 1px solid var(--danger); border-radius: 3px; background: transparent; color: var(--danger); font-weight: 700; cursor: pointer; }
+.om .remove-item-row-btn:hover { background: var(--danger); color: #fff; }
+.om #addItemRowBtn { margin: 2px 0 14px; min-height: 36px; padding: 0 12px; border: 1px dashed var(--ink-2); border-radius: 3px; background: transparent; color: var(--ink-2); font-size: .76rem; font-weight: 700; cursor: pointer; }
+.om #addItemRowBtn:hover { border-style: solid; border-color: var(--ink); color: var(--ink); background: var(--surface); }
+.om .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.om .modal-actions .btn { min-height: 46px; }
+
+/* conflicts table */
+.om .conflicts-table-wrap { max-height: 50vh; overflow: auto; border: 1px solid var(--rule); border-radius: 3px; margin-bottom: 12px; }
+.om .conflicts-table-wrap table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+.om .conflicts-table-wrap th { position: sticky; top: 0; padding: 8px 10px; text-align: left; background: var(--sage); font-family: var(--font-mono); font-size: .64rem; letter-spacing: .14em; text-transform: uppercase; }
+.om .conflicts-table-wrap td { padding: 8px 10px; background: #fff; border-top: 1px solid var(--rule); vertical-align: top; }
+.om .conflicts-table-wrap small { font-family: var(--font-mono); color: var(--ink-2); }
+.om .conflict-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.om .conflict-actions .admin-btn { min-height: 34px; padding: 0 10px; border: 1px solid var(--ink); border-radius: 3px; background: transparent; font-size: .74rem; font-weight: 700; cursor: pointer; box-shadow: none; }
+.om .conflict-actions .admin-btn:hover { background: var(--ink); color: #fff; }
+.om .conflicts-lead { margin: 0 0 10px; font-size: .84rem; color: var(--ink-2); }
+
+/* ---------- Receipt ---------- */
+.om #receiptContent {
+  position: relative; width: min(340px, 92vw); margin: 0 auto 10px; padding: 26px 22px 24px;
+  background: #fff; color: #111; border-radius: 0; box-shadow: 0 20px 50px rgba(0,0,0,.45);
+  font-family: var(--font-mono); font-size: 12.5px; line-height: 1.5; text-align: left;
+}
+.om #receiptContent::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -10px; height: 10px;
+  background:
+    linear-gradient(135deg, #fff 25%, transparent 25%) -6px 0 / 12px 12px,
+    linear-gradient(225deg, #fff 25%, transparent 25%) -6px 0 / 12px 12px;
+}
+.om #receiptContent * { font-family: var(--font-mono); }
+.om #receiptContent .close { top: 8px; right: 8px; width: 28px; height: 28px; font-size: 1.1rem; }
+.om .receipt-brand { margin: 0 0 8px; text-align: center; font-size: 1.2rem; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; }
+.om .receipt-header { margin: 0; padding-bottom: 10px; border-bottom: 1px dashed #888; text-align: center; }
+.om .receipt-body { margin: 0; padding: 10px 0; border-bottom: 1px dashed #888; }
+.om .receipt-header div, .om .receipt-body div, .om .receipt-footer div { margin: 0; padding: 1px 0; }
+.om .receipt-footer { margin: 0; padding-top: 10px; text-align: left; }
+.om .receipt-footer > div:last-of-type { text-align: center; }
+.om .refund-note { margin: 8px 0; padding: 6px 8px; border: 1px solid var(--danger); color: var(--danger); }
+.om #closeReceiptModalBtn { display: block; width: 100%; margin-top: 12px; padding: 13px; background: var(--ink); color: #fff; border: 0; border-radius: 3px; font-family: var(--font-body); font-size: .8rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }
+.om #closeReceiptModalBtn:hover { background: var(--ink-2); }
+
+/* ---------- Narrow screens: stack and let the page scroll ---------- */
+@media (max-width: 700px) {
+  .om .container { height: auto; min-height: 100dvh; }
+  .om .dashboard.page { display: block; height: auto; overflow: visible; }
+  .om .table-card { height: 70vh; margin-top: 4px; }
+  .om .filter-field { max-width: none; flex: 1 1 45%; }
+  .om .filter-actions { width: 100%; margin-left: 0; }
+  .om .filter-actions .btn { flex: 1; }
+  .om .form-grid { grid-template-columns: 1fr; }
+  .om .sale-item-row { grid-template-columns: 56px 1fr 90px 34px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .om *, .om *::before, .om *::after { transition: none !important; animation: none !important; }
+}
+  </style>
 </head>
-<body>
+<body class="om">
   <div class="container">
+    <!-- === SIDEBAR === -->
     <aside class="sidebar">
       <h2 class="brand">🍃 Mintcha</h2>
+
       <div class="nav-section">
         <p class="section-title">Main Menu</p>
         <ul>
@@ -18,12 +245,23 @@
           <li><a href="order-management.html">Order Management</a></li>
           <li><a href="stock-overview.html">Stock Overview</a></li>
           <li><a href="menu-recipes.html">Menu Recipes</a></li>
+          <!-- Admin-only -->
+          <li id="adminStockUsageLink" style="display:none;"><a href="stock-usage.html">Stock Usage</a></li>
+          <li><a href="coffee-traps.html">🧉 Coffee Traps</a></li>
+        </ul>
+      </div>
+
+      <div class="nav-section">
+        <p class="section-title">Account</p>
+        <ul>
+          <li><a href="daily-expenses.html">💸 Daily Expenses</a></li>
+          <li><a href="sales-settlement.html">🧾 Sales Settlement</a></li>
         </ul>
       </div>
 
       <div class="nav-section">
         <p class="section-title">Logged In As</p>
-        <p id="currentCashier"></p>
+        <p id="currentCashier" class="bold"></p>
       </div>
 
       <div class="nav-section">
@@ -34,194 +272,211 @@
       </div>
     </aside>
 
-    <section class="dashboard page sales-page">
+    <!-- === MAIN CONTENT === -->
+    <section class="dashboard page">
       <header class="dashboard-header">
         <h1>Sales Overview</h1>
       </header>
 
-      <!-- === Filter Controls === -->
-<div class="filter-bar">
-  <h3>Filter Sales</h3>
-  <div class="filters">
-    <label>From: 
-      <input type="date" id="fromDate" onchange="applyFilters()" />
-    </label>
-    <label>To: 
-      <input type="date" id="toDate" onchange="applyFilters()" />
-    </label>
-
-    <label>Cashier:
-      <select id="filterCashier" onchange="applyFilters()">
-        <option value="">All</option>
-        <!-- JS will populate -->
-      </select>
-    </label>
-
-    <label>Payment:
-      <select id="filterPayment" onchange="applyFilters()">
-        <option value="">All</option>
-        <option value="Cash">Cash</option>
-        <option value="QR">QR</option>
-        <option value="Ewallet">Ewallet</option>
-        <option value="Card">Card</option>
-      </select>
-    </label>
-
-    <label>Status:
-      <select id="filterStatus" onchange="applyFilters()">
-        <option value="">All</option>
-        <option value="Preparing">Preparing</option>
-        <option value="Completed">Completed</option>
-        <option value="Refunded">Refunded</option>
-      </select>
-    </label>
-
-    <button class="import-btn" onclick="resetFilters()">Reset</button>
-  </div>
-</div>
-
-      <!-- === Export / Import Buttons for Admin === -->
-      <div id="exportControls" class="admin-controls"></div>
-
-      <!-- Hidden input used by the Import button -->
-      <input type="file" id="importSalesInput" accept=".xlsx,.xls" style="display:none" />
-
-      <!-- === Sales Table === -->
-      <div class="sales-table-wrapper">
-        <table class="sales-table">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Order ID</th>
-              <th>Date</th>
-              <th>Time</th>
-              <th>Cashier</th>
-              <th>Customer</th>
-              <th>Items</th>
-              <th>Note</th>
-              <th>Total</th>
-              <th>Payment</th>
-              <th>Discount</th>
-              <th>Delete</th>
-              <th>Receipt</th>
-            </tr>
-          </thead>
-          <tbody id="salesTableBody"></tbody>
-        </table>
+      <!-- Filters -->
+      <div class="filters-card">
+        <div class="filter-field">
+          <label for="fromDate">From</label>
+          <input type="date" id="fromDate" />
+        </div>
+        <div class="filter-field">
+          <label for="toDate">To</label>
+          <input type="date" id="toDate" />
+        </div>
+        <div class="filter-field">
+          <label for="filterCashier">Cashier</label>
+          <select id="filterCashier"><option value="">All</option></select>
+        </div>
+        <div class="filter-field">
+          <label for="filterPayment">Payment</label>
+          <select id="filterPayment">
+            <option value="">All</option>
+            <option value="Cash">Cash</option>
+            <option value="QR Code">QR Code</option>
+            <option value="TNG eWallet">TNG eWallet</option>
+            <option value="Card">Card</option>
+            <option value="Cookiedoh">Cookiedoh</option>
+            <option value="Mala Bistro">Mala Bistro</option>
+            <option value="Shopee Food">Shopee Food</option>
+            <option value="Grab Food">Grab Food</option>
+          </select>
+        </div>
+        <div class="filter-field">
+          <label for="filterStatus">Status</label>
+          <select id="filterStatus">
+            <option value="">All</option>
+            <option value="Preparing">Preparing</option>
+            <option value="Completed">Completed</option>
+            <option value="Refunded">Refunded</option>
+          </select>
+        </div>
+        <div class="filter-actions">
+          <button type="button" class="btn btn-primary" onclick="applyFilters()">Apply</button>
+          <button type="button" class="btn btn-ghost" onclick="resetFilters()">Reset</button>
+        </div>
       </div>
 
-      <!-- === Pagination === -->
-      <div id="paginationControls" class="pagination"></div>
+      <!-- Admin tools (populated by JS for admins) -->
+      <div id="exportControls" class="export-controls"></div>
+      <input type="file" id="importSalesInput" accept=".xlsx,.xls" hidden />
+
+      <!-- Sales table -->
+      <div class="table-card">
+        <div class="table-wrap">
+          <table id="salesTable">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Order ID</th>
+                <th>Date</th>
+                <th>Time</th>
+                <th>Cashier</th>
+                <th>Customer</th>
+                <th>Items</th>
+                <th>Note</th>
+                <th>Total</th>
+                <th>Payment</th>
+                <th>Discount</th>
+                <th>Delete</th>
+                <th>Receipt</th>
+              </tr>
+            </thead>
+            <tbody id="salesTableBody"></tbody>
+          </table>
+        </div>
+        <div id="paginationControls" class="pagination"></div>
+      </div>
     </section>
   </div>
-  <!-- === Receipt Modal (view-only, reused pattern from Order Management) === -->
-  <div id="receiptModal" class="modal hidden">
-    
-      <span id="closeReceiptModal" class="close">&times;</span>
-      <div id="receiptContent"></div>
-    
-  </div>
 
-  <!-- === Import Conflicts Review Modal (Admin only) === -->
-  <div id="conflictsModal" class="modal hidden">
-    <div class="modal-content">
-      <span id="closeConflictsModal" class="close">&times;</span>
-      <h2>⚠️ Review Import Conflicts</h2>
-      <p>These Order IDs exist in both your current data and the imported file, but with a different date. Compare each and choose which version to keep.</p>
-
-      <div class="modal-actions" style="margin-bottom:10px;">
-        <button id="useImportedAllBtn" class="admin-btn export-btn">Use Imported for All</button>
-        <button id="keepLocalAllBtn" class="admin-btn">Keep Local for All</button>
-      </div>
-
-      <div class="sales-table-wrapper">
-        <table class="sales-table">
-          <thead>
-            <tr>
-              <th>Order ID</th>
-              <th>Local (current) — Date / Total</th>
-              <th>Imported (file) — Date / Total</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody id="conflictsTableBody"></tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
+  <!-- === Add Sale (manual entry) === -->
   <div id="addSaleModal" class="modal hidden">
     <div class="modal-content">
       <span id="closeAddSaleModal" class="close">&times;</span>
-      <h2>➕ Add Sale (Manual Entry)</h2>
+      <h3>Add sale (manual entry)</h3>
 
-      <label>Date &amp; Time:
-        <input type="datetime-local" id="saleDateTime" />
-      </label>
+      <div class="form-grid">
+        <div class="form-field full">
+          <label for="saleDateTime">Date &amp; time</label>
+          <input type="datetime-local" id="saleDateTime" />
+        </div>
+        <div class="form-field">
+          <label for="saleCashier">Cashier</label>
+          <input type="text" id="saleCashier" />
+        </div>
+        <div class="form-field">
+          <label for="saleCustomer">Customer</label>
+          <input type="text" id="saleCustomer" />
+        </div>
+        <div class="form-field">
+          <label for="salePayment">Payment</label>
+          <select id="salePayment">
+            <option>Cash</option>
+            <option>QR Code</option>
+            <option>TNG eWallet</option>
+            <option>Card</option>
+            <option>Cookiedoh</option>
+            <option>Mala Bistro</option>
+            <option>Shopee Food</option>
+            <option>Grab Food</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="saleStatus">Status</label>
+          <select id="saleStatus">
+            <option>Completed</option>
+            <option>Refunded</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="saleDiscountType">Discount type</label>
+          <select id="saleDiscountType">
+            <option>None</option>
+            <option>5% Off</option>
+            <option>10% Off</option>
+            <option>20% Off</option>
+            <option>Buy 2 Free 1</option>
+            <option>Free</option>
+            <option>Cookiedoh Combo (-RM1)</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="saleDiscountAmount">Discount amount (RM)</label>
+          <input type="number" id="saleDiscountAmount" min="0" step="0.01" value="0" />
+        </div>
+        <div class="form-field full" id="refundReasonWrap" style="display:none;">
+          <label for="saleRefundReason">Refund reason</label>
+          <input type="text" id="saleRefundReason" />
+        </div>
+        <div class="form-field full">
+          <label for="saleNote">Note</label>
+          <input type="text" id="saleNote" />
+        </div>
+      </div>
 
-      <label>Cashier:
-        <input type="text" id="saleCashier" placeholder="e.g. admin" />
-      </label>
-
-      <label>Customer:
-        <input type="text" id="saleCustomer" placeholder="Walk-in" />
-      </label>
-
+      <span class="items-label">Items</span>
       <div id="saleItemsContainer">
-        <h4>Items</h4>
         <div class="sale-item-row">
           <input type="number" min="1" class="item-qty" placeholder="Qty" value="1" />
           <input type="text" class="item-name" placeholder="Item name" />
           <input type="number" min="0" step="0.01" class="item-price" placeholder="Price (RM)" />
+          <button type="button" class="remove-item-row-btn" onclick="if (this.parentElement.parentElement.children.length > 1) this.parentElement.remove()">✕</button>
         </div>
       </div>
-      <button type="button" id="addItemRowBtn" class="admin-btn">+ Add Item</button>
-
-      <label>Note:
-        <input type="text" id="saleNote" placeholder="Optional note" />
-      </label>
-
-      <label>Payment Method:
-        <select id="salePayment">
-          <option value="Cash">Cash</option>
-          <option value="QR">QR</option>
-          <option value="Ewallet">Ewallet</option>
-          <option value="Card">Card</option>
-        </select>
-      </label>
-
-      <label>Discount Type:
-        <input type="text" id="saleDiscountType" placeholder="None / 10% Off / etc." value="None" />
-      </label>
-
-      <label>Discount Amount (RM):
-        <input type="number" min="0" step="0.01" id="saleDiscountAmount" value="0" />
-      </label>
-
-      <label>Status:
-        <select id="saleStatus">
-          <option value="Completed">Completed</option>
-          <option value="Preparing">Preparing</option>
-          <option value="Refunded">Refunded</option>
-        </select>
-      </label>
-
-      <label id="refundReasonWrap" style="display:none;">Refund Reason:
-        <input type="text" id="saleRefundReason" placeholder="Reason for refund" />
-      </label>
+      <button type="button" id="addItemRowBtn">+ Add item</button>
 
       <div class="modal-actions">
-        <button id="saveManualSaleBtn" class="admin-btn export-btn">Save Sale</button>
-        <button id="cancelManualSaleBtn" class="admin-btn">Cancel</button>
+        <button type="button" id="cancelManualSaleBtn" class="btn btn-ghost">Cancel</button>
+        <button type="button" id="saveManualSaleBtn" class="btn btn-primary">Save sale</button>
       </div>
     </div>
   </div>
 
+  <!-- === Import conflicts === -->
+  <div id="conflictsModal" class="modal hidden">
+    <div class="modal-content wide">
+      <span id="closeConflictsModal" class="close">&times;</span>
+      <h3>Review import conflicts (<span id="conflictsCount">0</span>)</h3>
+      <p class="conflicts-lead">These Order IDs already exist locally with a different date. Pick which version to keep.</p>
+
+      <div class="conflicts-table-wrap">
+        <table>
+          <thead>
+            <tr><th>Order ID</th><th>Local</th><th>Imported</th><th>Action</th></tr>
+          </thead>
+          <tbody id="conflictsTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="keepLocalAllBtn" class="btn btn-ghost">Keep local (all)</button>
+        <button type="button" id="useImportedAllBtn" class="btn btn-primary">Use imported (all)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- === Receipt === -->
+  <div id="receiptModal" class="modal hidden">
+    <div id="receiptContent"></div>
+  </div>
 
   <!-- === Scripts === -->
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="js/common.js"></script>
+  <!-- SheetJS for XLSX import. If your project already ships a local copy, point this at that instead. -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="js/sales-overview.js"></script>
-  
+
+  <script>
+    // Show "Stock Usage" link only for admins
+    if (localStorage.getItem("mintchaRole") === "admin") {
+      const usageLink = document.getElementById("adminStockUsageLink");
+      if (usageLink) usageLink.style.display = "list-item";
+    }
+  </script>
 </body>
 </html>
