@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <meta name="theme-color" content="#12140e" />
   <title>Order Management – Mintcha POS</title>
-
+ 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
-
+ 
   <!-- Shared styles first (sidebar layout, hamburger toggle), then this page's redesign (inline below) -->
   <link rel="stylesheet" href="css/style.css" />
   <style>
@@ -18,7 +18,7 @@
    Flat, dense, one-screen layout. Everything scoped under body.om so no other
    page is touched. Loads after css/style.css and overrides its leaky rules.
    ========================================================================== */
-
+ 
 .om {
   --bg:       #e7e6dc;
   --surface:  #f7f6ef;
@@ -34,7 +34,7 @@
   --danger:   #b3261e;
   --font-body: "Archivo", "Helvetica Neue", Arial, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-
+ 
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-body);
@@ -45,7 +45,7 @@
 .om button, .om input, .om textarea { font: inherit; color: inherit; }
 .om button { touch-action: manipulation; }
 .om :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
-
+ 
 /* numbers are always mono + tabular */
 .om .price-tag, .om .unit-price, .om .line-total, .om .cart-summary-row span:last-child,
 .om .item-controls span, .om #cashTotalDue, .om #cashReceivedDisplay, .om #cashBalanceDisplay,
@@ -53,7 +53,7 @@
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
-
+ 
 /* ---------- App shell: exactly one screen tall, no page scroll ---------- */
 .om .container { height: 100vh; height: 100dvh; }
 .om .dashboard.page {
@@ -69,12 +69,12 @@
   margin: 0; font-size: 1.3rem; font-weight: 800; letter-spacing: .02em; text-transform: uppercase;
 }
 .om .page-sub { margin: 0 0 0 auto; font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
-
+ 
 .om .order-container {
   flex: 1; min-height: 0;
   display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 32vw, 380px); gap: 20px;
 }
-
+ 
 /* ---------- Sidebar (colours/type only; layout stays in style.css) ---------- */
 .om .sidebar { background: var(--ink); color: #d9dccd; }
 .om .sidebar .brand { margin-bottom: 1.5rem; font-size: 1.35rem; font-weight: 800; letter-spacing: .02em; color: #fff; }
@@ -86,16 +86,16 @@
 .om .sidebar .bold { color: var(--accent); font-weight: 700; font-family: var(--font-mono); font-size: .85rem; }
 .om .hamburger-btn { background: var(--ink); color: #fff; border-radius: 3px; box-shadow: none; }
 .om .hamburger-btn:hover { background: var(--ink-2); }
-
+ 
 /* ---------- Menu side ---------- */
 .om .menu-panel {
   min-height: 0; min-width: 0; padding: 0; display: flex; flex-direction: column;
   background: none; border-radius: 0; box-shadow: none;
 }
 .om .menu-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); margin: 0; } /* a11y only */
-
+ 
 .om .menu-toolbar-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 0 0 10px; }
-
+ 
 .om .order-type-tabs { display: inline-flex; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
 .om .order-type-tab {
   min-height: 42px; padding: 0 18px; border: 0; border-radius: 0; background: transparent; color: var(--ink);
@@ -104,7 +104,7 @@
 .om .order-type-tab + .order-type-tab { border-left: 1px solid var(--line); }
 .om .order-type-tab:hover { background: rgba(18,20,14,.08); }
 .om .order-type-tab.active, .om .order-type-tab.active:hover { background: var(--accent); color: var(--ink); font-weight: 800; }
-
+ 
 .om #priceControls { margin: 0; display: flex; gap: 8px; }
 .om .admin-mode-tab {
   min-height: 42px; padding: 0 14px; border: 1px dashed var(--ink-2); border-radius: 3px; background: transparent; color: var(--ink-2);
@@ -113,7 +113,7 @@
 .om .admin-mode-tab:hover { border-style: solid; border-color: var(--ink); background: var(--surface); color: var(--ink); }
 .om .admin-mode-tab.active-mode, .om .admin-mode-tab.active-mode:hover { border-style: solid; background: var(--accent); border-color: var(--line); color: var(--ink); font-weight: 800; }
 .om .admin-mode-tab:disabled { opacity: .4; cursor: not-allowed; }
-
+ 
 .om .menu-body-layout { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
 .om .menu-cat-tabs { display: flex; flex: none; gap: 6px; overflow-x: auto; scrollbar-width: none; border: 0; }
 .om .menu-cat-tabs::-webkit-scrollbar { display: none; }
@@ -123,11 +123,11 @@
 }
 .om .menu-cat-tab:hover { border-color: var(--ink); background: transparent; color: var(--ink); }
 .om .menu-cat-tab.active, .om .menu-cat-tab.active:hover { background: var(--accent); border-color: var(--line); color: var(--ink); font-weight: 800; }
-
+ 
 /* the grid fills the remaining height; it only scrolls if a category is genuinely huge */
 .om .menu-main { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 .om .menu-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; align-content: start; }
-
+ 
 .om .menu-item {
   position: relative; height: 88px; padding: 10px 12px;
   display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; text-align: left;
@@ -145,21 +145,21 @@
 .om .menu-item .price-tag { background: none; padding: 0; font-size: .9rem; font-weight: 600; color: var(--ink); }
 .om .menu-item.just-added { animation: om-flash .35s ease; }
 @keyframes om-flash { from { box-shadow: inset 0 0 0 3px var(--accent); } to { box-shadow: inset 0 0 0 3px transparent; } }
-
+ 
 /* edit mode */
 .om .menu-item:has(.price-edit-label) { height: auto; min-height: 88px; gap: 6px; }
 .om .menu-item .name-input { width: 100%; margin: 0; padding: 5px 7px; font-size: .88rem; font-weight: 700; background: #fff; border: 1px solid var(--ink-2); border-radius: 2px; }
 .om .price-edit-label { display: flex; align-items: center; justify-content: space-between; width: 100%; font-size: .66rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
 .om .price-edit-label .price-tag { font-size: .82rem; }
 .om .price-input, .om .price-input-delivery { width: 68px; margin: 0; padding: 4px 6px; font-family: var(--font-mono); font-size: .85rem; background: #fff; border: 1px solid var(--ink-2); border-radius: 2px; }
-
+ 
 /* reorder mode */
 .om .menu-item.draggable-item { cursor: grab; border-style: dashed; border-color: var(--ink-2); }
 .om .menu-item.draggable-item:active { cursor: grabbing; }
 .om .menu-item.dragging { opacity: .35; }
 .om .menu-item.drag-over { outline: 2px solid var(--accent-dark); outline-offset: 2px; }
 .om .drag-handle { margin-right: 4px; opacity: .5; cursor: grab; user-select: none; }
-
+ 
 /* colour tag */
 .om .color-dot-btn { position: absolute; top: 8px; right: 8px; width: 12px; height: 12px; padding: 0; border: 1px solid var(--ink-2); border-radius: 2px; cursor: pointer; z-index: 2; }
 .om .color-dot-btn::after { content: ""; position: absolute; inset: -10px; }
@@ -169,15 +169,15 @@
 .om .color-swatch { width: 26px; height: 26px; padding: 0; border: 1px solid var(--ink-2); border-radius: 2px; cursor: pointer; }
 .om .color-swatch:hover { outline: 2px solid var(--ink); }
 .om .color-swatch-clear { background: #fff; color: var(--ink); font-size: .75rem; display: flex; align-items: center; justify-content: center; }
-
+ 
 /* sold out */
 .om .menu-item.menu-item-unavailable { opacity: .55; cursor: not-allowed; pointer-events: none; filter: grayscale(1); background-image: repeating-linear-gradient(135deg, transparent 0 7px, rgba(18,20,14,.08) 7px 8px); }
 .om .menu-item.menu-item-unavailable strong { text-decoration: line-through; text-decoration-thickness: 2px; }
 .om .sold-out-badge { position: absolute; right: 8px; bottom: 8px; padding: 2px 6px; background: var(--ink-2); color: #fff; font-size: .6rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; border-radius: 2px; }
-
+ 
 .om #menuEmptyState { padding: 24px 0; color: var(--muted); font-size: .9rem; text-align: left; }
 .om #menuEmptyState a { color: var(--ink); font-weight: 700; }
-
+ 
 /* ---------- Cart ---------- */
 .om .cart-panel {
   min-height: 0; padding: 0; display: flex; flex-direction: column; overflow-y: auto;
@@ -193,7 +193,7 @@
   flex: 1; min-height: 96px; margin: 0 16px; padding: 0; display: flex; align-items: center; justify-content: center;
   color: var(--muted); font-size: .88rem; text-align: center; font-style: normal;
 }
-
+ 
 .om .cart-item {
   display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name total" "ctrl unit"; gap: 6px 12px; align-items: center;
   margin: 0; padding: 10px 0; background: none; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; font-size: .95rem;
@@ -218,14 +218,14 @@
 .om .item-controls .remove-btn::after { content: "\00d7"; font-size: 1.3rem; color: var(--danger); }
 .om .item-controls .remove-btn:hover, .om .cart-item .item-controls .remove-btn:hover { background: var(--danger); }
 .om .item-controls .remove-btn:hover::after { color: #fff; }
-
+ 
 .om .cart-summary { margin: 0 16px; padding: 10px 0 12px; border-top: 1px solid var(--line); }
 .om .cart-summary-row { display: flex; justify-content: space-between; padding: 2px 0; font-size: .82rem; color: var(--ink-2); text-transform: uppercase; letter-spacing: .06em; }
 .om .cart-summary-row span:last-child { font-size: .88rem; letter-spacing: 0; }
 .om .cart-summary-row.discount { color: var(--danger); font-weight: 700; }
 .om .cart-summary-row.total { align-items: baseline; margin-top: 6px; padding: 8px 0 0; border-top: 1px solid var(--rule); color: var(--ink); font-weight: 800; font-size: .8rem; }
 .om .cart-summary-row.total span:last-child { font-size: 1.9rem; font-weight: 600; line-height: 1; }
-
+ 
 /* labels stay for screen readers; the placeholders do the visible work */
 .om .field-label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); }
 .om #customerName, .om #orderNote {
@@ -235,7 +235,7 @@
 .om #orderNote { height: 44px; }
 .om #customerName:focus, .om #orderNote:focus { outline: none; border-color: var(--ink-2); box-shadow: 0 0 0 1px var(--ink-2); }
 .om ::placeholder { color: var(--muted); opacity: 1; }
-
+ 
 .om .cart-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 16px 16px; }
 .om .cart-actions button {
   order: 0; min-height: 46px; padding: 0 10px; border-radius: 3px; cursor: pointer;
@@ -247,7 +247,7 @@
 .om #discountBtn:hover { background: var(--ink-2); color: #fff; }
 .om #cancelOrder { border: 1px solid var(--danger); background: transparent; color: var(--danger); text-decoration: none; }
 .om #cancelOrder:hover { background: var(--danger); color: #fff; }
-
+ 
 /* ---------- Modals ---------- */
 .om .modal, .om #receiptModal {
   position: fixed; inset: 0; width: auto; height: auto; z-index: 1200; padding: 16px; overflow: auto;
@@ -264,7 +264,7 @@
   font-size: 1.3rem; line-height: 1; cursor: pointer;
 }
 .om .modal .close:hover { background: var(--ink-2); color: #fff; border-color: var(--ink-2); }
-
+ 
 .om .payment-options, .om .discount-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
 .om .payment-btn, .om .discount-option {
   display: flex; align-items: center; justify-content: flex-start; width: auto; min-height: 64px; margin: 0; padding: 10px 14px;
@@ -281,10 +281,10 @@
 .om .payment-btn.payment-mala:hover { background: #ffb9a1; color: #6b2a0c; }
 .om .discount-option.discount-free { background: var(--accent); color: var(--ink); border-color: var(--accent-dark); }
 .om .discount-option.discount-free:hover { background: var(--accent-dark); color: #fff; }
-
+ 
 .om #removeDiscountBtn { display: block; width: 100%; margin-top: 12px; padding: 12px; background: transparent; border: 1px solid var(--danger); border-radius: 3px; color: var(--danger); font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
 .om #removeDiscountBtn:hover { background: var(--danger); color: #fff; }
-
+ 
 /* cash */
 .om .cash-total-row { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 12px; padding: 12px 14px; background: var(--accent-soft); color: var(--ink); border: 1px solid var(--line); border-radius: 3px; }
 .om .cash-total-row span:first-child { font-size: .68rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--accent-dark); }
@@ -316,7 +316,7 @@
 .om #cashConfirmBtn { flex: 2; background: var(--accent); border: 1px solid var(--accent-dark); color: var(--ink); }
 .om #cashConfirmBtn:hover:not(:disabled) { background: var(--accent-dark); color: #fff; }
 .om #cashConfirmBtn:disabled { background: #dad8cb; border-color: var(--rule); color: var(--muted); cursor: not-allowed; }
-
+ 
 /* ---------- Receipt ---------- */
 .om #receiptContent {
   position: relative; width: min(340px, 92vw); margin-bottom: 10px; padding: 26px 22px 24px;
@@ -339,7 +339,7 @@
 .om .receipt-barcode { width: auto; height: 36px; margin: 12px 0 8px; border-radius: 0; background: repeating-linear-gradient(90deg, #111 0 2px, transparent 2px 4px, #111 4px 5px, transparent 5px 8px, #111 8px 11px, transparent 11px 13px); }
 .om #closeReceiptModal { display: block; width: 100%; margin-top: 12px; padding: 13px; background: var(--accent); color: var(--ink); border: 1px solid var(--accent-dark); border-radius: 3px; font-family: var(--font-body); font-size: .8rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }
 .om #closeReceiptModal:hover { background: var(--accent-dark); color: #fff; }
-
+ 
 /* ---------- Toast ---------- */
 .om .toast {
   position: fixed; left: 50%; bottom: 22px; z-index: 9999; min-width: 0; max-width: calc(100vw - 32px);
@@ -348,7 +348,7 @@
   visibility: hidden; opacity: 0; pointer-events: none; transform: translate(-50%, 8px); transition: opacity .15s ease, transform .15s ease, visibility .15s;
 }
 .om .toast.show { visibility: visible; opacity: 1; transform: translate(-50%, 0); }
-
+ 
 /* ---------- Narrow screens: stack and let the page scroll ---------- */
 @media (max-width: 700px) {
   .om .container { height: auto; min-height: 100dvh; }
@@ -363,22 +363,22 @@
   .om #priceControls .admin-mode-tab { flex: 1; }
   .om .menu-items { grid-template-columns: repeat(2, 1fr); }
 }
-
+ 
 /* ---------- Hidden helpers: keep LAST, never !important (JS toggles inline display) ---------- */
 .om .hidden, .om .empty-state.hidden, .om .payment-options.hidden, .om .cart-summary-row.hidden, .om .modal.hidden { display: none; }
-
+ 
 @media (prefers-reduced-motion: reduce) {
   .om *, .om *::before, .om *::after { transition: none !important; animation: none !important; }
 }
   </style>
 </head>
 <body class="om">
-
+ 
   <div class="container">
     <!-- Sidebar -->
     <aside class="sidebar">
       <h2 class="brand">🍃 Mintcha</h2>
-
+ 
       <div class="nav-section">
         <p class="section-title">Main Menu</p>
         <ul>
@@ -389,7 +389,7 @@
           <li><a href="menu-recipes.html">Menu Recipes</a></li>
         </ul>
       </div>
-
+ 
       <div class="nav-section">
         <p class="section-title">Account</p>
         <ul>
@@ -397,12 +397,12 @@
           <li><a href="sales-settlement.html">🧾 Sales Settlement</a></li>
         </ul>
       </div>
-
+ 
       <div class="nav-section">
         <p class="section-title">Logged In As</p>
         <p id="currentCashier" class="bold"></p>
       </div>
-
+ 
       <div class="nav-section">
         <p class="section-title">General</p>
         <ul>
@@ -410,20 +410,20 @@
         </ul>
       </div>
     </aside>
-
+ 
     <!-- Main Content -->
     <section class="dashboard page">
       <header class="dashboard-header">
         <h1>Order Management</h1>
         <span class="page-sub" id="todayLabel"></span>
       </header>
-
+ 
       <div class="order-container">
-
+ 
         <!-- Menu -->
         <div class="menu-panel">
           <h2 class="menu-title">Menu</h2>
-
+ 
           <div class="menu-toolbar-row">
             <div class="order-type-tabs" id="orderTypeTabs">
               <button class="order-type-tab active" data-ordertype="dineIn">Dine In
@@ -435,7 +435,7 @@
             </div>
             <div id="priceControls"></div>
           </div>
-
+ 
           <div class="menu-body-layout">
             <div class="menu-cat-tabs" id="menuCatTabs">
               <button class="menu-cat-tab active" data-category="matcha">Matcha</button>
@@ -443,7 +443,7 @@
               <button class="menu-cat-tab" data-category="dessert">Dessert</button>
               <button class="menu-cat-tab" data-category="uncategorized">Uncategorized</button>
             </div>
-
+ 
             <div class="menu-main">
               <div class="menu-items" id="menuItems"></div>
               <div id="menuEmptyState" class="empty-state hidden">
@@ -452,13 +452,13 @@
             </div>
           </div>
         </div>
-
+ 
         <!-- Cart -->
         <div class="cart-panel">
           <h2>Cart</h2>
           <div class="cart-list" id="cartList"></div>
           <div id="cartEmptyState" class="empty-state">No items yet. Tap a drink to start the order.</div>
-
+ 
           <div class="cart-summary" id="cartSummary">
             <div class="cart-summary-row"><span>Subtotal</span><span id="summarySubtotal">RM0.00</span></div>
             <div class="cart-summary-row discount hidden" id="summaryDiscountRow">
@@ -466,13 +466,13 @@
             </div>
             <div class="cart-summary-row total"><span>Total</span><span id="summaryTotal">RM0.00</span></div>
           </div>
-
+ 
           <label for="customerName" class="field-label">Customer name (optional)</label>
           <input type="text" id="customerName" placeholder="Customer name (optional)" autocomplete="off" />
-
+ 
           <label for="orderNote" class="field-label">Notes</label>
           <textarea id="orderNote" placeholder="Notes"></textarea>
-
+ 
           <div class="cart-actions">
             <button id="proceedPayment">Proceed to Payment</button>
             <button id="discountBtn">Discount</button>
@@ -482,13 +482,13 @@
       </div>
     </section>
   </div>
-
+ 
   <!-- === Payment Modal === -->
   <div id="paymentModal" class="modal hidden">
     <div class="modal-content">
       <span id="closePaymentModal" class="close">&times;</span>
       <h3>Payment method</h3>
-
+ 
       <div class="payment-options" id="dineInPaymentOptions">
         <button class="payment-btn" data-method="Cash">Cash</button>
         <button class="payment-btn" data-method="QR Code">QR code</button>
@@ -501,25 +501,25 @@
              payment method can never carry a discount. -->
         <button class="payment-btn payment-mala" data-method="Mala Bistro">Mala Bistro &middot; settles Mon</button>
       </div>
-
+ 
       <div class="payment-options hidden" id="deliveryPaymentOptions">
         <button class="payment-btn" data-method="Shopee Food">Shopee Food</button>
         <button class="payment-btn" data-method="Grab Food">Grab Food</button>
       </div>
     </div>
   </div>
-
+ 
   <!-- === Cash Payment Modal (denominations + change calculator) === -->
   <div id="cashPaymentModal" class="modal hidden">
     <div class="modal-content cash-modal-content">
       <span id="closeCashModal" class="close">&times;</span>
       <h3>Cash payment</h3>
-
+ 
       <div class="cash-total-row">
         <span>Total Due</span>
         <span id="cashTotalDue">RM0.00</span>
       </div>
-
+ 
       <div class="cash-denoms" id="cashDenoms">
         <button type="button" class="cash-denom-btn" data-amount="1">RM1</button>
         <button type="button" class="cash-denom-btn" data-amount="5">RM5</button>
@@ -528,35 +528,35 @@
         <button type="button" class="cash-denom-btn" data-amount="50">RM50</button>
         <button type="button" class="cash-denom-btn" data-amount="100">RM100</button>
       </div>
-
+ 
       <div class="cash-others-row">
         <input type="number" id="cashOthersInput" min="0" step="0.01" placeholder="Others (RM)" inputmode="decimal" />
         <button type="button" id="cashOthersAddBtn">+ Add</button>
         <button type="button" id="cashExactBtn">Exact</button>
       </div>
-
+ 
       <div class="cash-received-row">
         <span>Amount Received</span>
         <span id="cashReceivedDisplay">RM0.00</span>
       </div>
-
+ 
       <div class="cash-balance-row" id="cashBalanceRow">
         <span id="cashBalanceLabel">Balance</span>
         <span id="cashBalanceDisplay">RM0.00</span>
       </div>
-
+ 
       <div class="cash-modal-actions">
         <button type="button" id="cashClearBtn">Clear</button>
         <button type="button" id="cashConfirmBtn" disabled>Confirm Payment</button>
       </div>
     </div>
   </div>
-
+ 
   <!-- ✅ Receipt Modal -->
   <div id="receiptModal" class="modal hidden">
     <div id="receiptContent"></div>
   </div>
-
+ 
   <!-- ✅ Discount Modal -->
   <!-- NOTE: intentionally no Mala Bistro entry here — per spec, Mala
        Bistro has no discount option, so it's never selectable from this
@@ -565,7 +565,7 @@
     <div class="modal-content">
       <span id="closeDiscountModal" class="close">&times;</span>
       <h3>Select Discount</h3>
-
+ 
       <div class="discount-options">
         <button class="discount-option" data-type="5off">5% Off</button>
         <button class="discount-option" data-type="10off">10% Off</button>
@@ -574,21 +574,22 @@
         <button class="discount-option discount-free" data-type="free">Free (special)</button>
         <button class="discount-option discount-cookiedoh" data-type="cookiedoh">Cookiedoh combo (-RM1)</button>
       </div>
-
+ 
       <button id="removeDiscountBtn">Remove discount</button>
     </div>
   </div>
-
+ 
   <!-- === Scripts === -->
   <script src="js/common.js"></script>
   <script src="js/order-management.js"></script>
-
+  <script src="js/receipt-share.js"></script>
+ 
   <script>
     // Live menu update when a drink is added/edited in another tab/page
     window.addEventListener('storage', (event) => {
       if (event.key === 'menuItems') renderMenu();
     });
-
+ 
     // Friendly date under the page title
     (function () {
       const el = document.getElementById('todayLabel');
@@ -597,6 +598,6 @@
       });
     })();
   </script>
-
+ 
 </body>
 </html>

@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <meta name="theme-color" content="#12140e" />
   <title>Sales Overview – Mintcha POS</title>
-
+ 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
-
+ 
   <!-- Shared styles first (sidebar layout, hamburger toggle), then this page's redesign (inline below) -->
   <link rel="stylesheet" href="css/style.css" />
   <style>
@@ -18,7 +18,7 @@
    Same flat, dense system as Order Management + Dashboard. Everything scoped
    under body.om so no other page is touched.
    ========================================================================== */
-
+ 
 .om {
   --bg:       #e7e6dc;
   --surface:  #f7f6ef;
@@ -33,7 +33,7 @@
   --warn:     #d9822b;
   --font-body: "Archivo", "Helvetica Neue", Arial, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-
+ 
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-body);
@@ -43,7 +43,7 @@
 .om button, .om input, .om select, .om textarea { font: inherit; color: inherit; }
 .om button { touch-action: manipulation; }
 .om :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
-
+ 
 /* ---------- App shell: one screen tall; the table scrolls inside its card ---------- */
 .om .container { height: 100vh; height: 100dvh; }
 .om .dashboard.page {
@@ -53,7 +53,7 @@
 .om .dashboard-header { display: flex; align-items: center; gap: 14px; margin: 0 0 12px; padding: 0; min-height: 44px; }
 @media (max-width: 1800px) { .om .dashboard-header { padding-left: 58px; } }
 .om .dashboard-header h1 { margin: 0; font-size: 1.3rem; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; }
-
+ 
 /* ---------- Sidebar ---------- */
 .om .sidebar { background: var(--ink); color: #d9dccd; }
 .om .sidebar .brand { margin-bottom: 1.5rem; font-size: 1.35rem; font-weight: 800; letter-spacing: .02em; color: #fff; }
@@ -65,7 +65,7 @@
 .om .sidebar .bold { color: var(--accent); font-weight: 700; font-family: var(--font-mono); font-size: .85rem; }
 .om .hamburger-btn { background: var(--ink); color: #fff; border-radius: 3px; box-shadow: none; }
 .om .hamburger-btn:hover { background: var(--ink-2); }
-
+ 
 /* ---------- Filters ---------- */
 .om .filters-card {
   flex: none; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; margin: 0 0 10px; padding: 12px 14px;
@@ -86,7 +86,7 @@
 .om .btn-primary:hover { background: var(--ink); color: var(--accent); }
 .om .btn-ghost { background: transparent; border: 1px solid var(--ink); color: var(--ink); }
 .om .btn-ghost:hover { background: var(--ink); color: #fff; }
-
+ 
 /* ---------- Admin tools row (buttons injected by JS) ---------- */
 .om .export-controls { flex: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
 .om .export-controls:empty { display: none; }
@@ -97,7 +97,7 @@
 .om .export-controls .admin-btn:hover:not(:disabled) { border-style: solid; border-color: var(--ink); background: var(--surface); color: var(--ink); }
 /* JS gives destructive/maintenance buttons inline fills; keep them flat and square */
 .om .export-controls .admin-btn[style*="background-color"] { border: 1px solid rgba(0,0,0,.35); }
-
+ 
 /* ---------- Table card ---------- */
 .om .table-card {
   flex: 1; min-height: 0; display: flex; flex-direction: column;
@@ -123,7 +123,7 @@
 .om #salesTable tr.refunded-row td { background: #f7e6e3; color: var(--muted); }
 .om #salesTable tr.refunded-row td:nth-child(9) { text-decoration: line-through; }
 .om #salesTable tr.refunded-row td:nth-child(2) { box-shadow: inset 6px 0 0 var(--danger); }
-
+ 
 .om #salesTable .delete-sale-btn, .om #salesTable .print-receipt-btn {
   min-height: 32px; padding: 0 10px; border-radius: 3px; font-size: .72rem; font-weight: 700; letter-spacing: .03em; cursor: pointer; white-space: nowrap; box-shadow: none;
 }
@@ -131,7 +131,7 @@
 .om #salesTable .print-receipt-btn:hover { background: var(--ink); color: #fff; }
 .om #salesTable .delete-sale-btn { border: 1px solid var(--danger); background: transparent !important; color: var(--danger) !important; }
 .om #salesTable .delete-sale-btn:hover { background: var(--danger) !important; color: #fff !important; }
-
+ 
 /* ---------- Pagination ---------- */
 .om .pagination { flex: none; display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 12px; background: var(--surface); border-top: 1px solid var(--line); }
 .om .pagination:empty { display: none; }
@@ -149,7 +149,7 @@
 .om .pagination .page-nav button:not(:disabled):hover { background: var(--ink); color: #fff; }
 .om .pagination .page-nav button:disabled { opacity: .4; cursor: not-allowed; }
 .om .pagination .page-current { min-width: 92px; text-align: center; font-family: var(--font-mono); font-size: .82rem; font-weight: 600; }
-
+ 
 /* ---------- Modals ---------- */
 .om .modal, .om #receiptModal {
   position: fixed; inset: 0; width: auto; height: auto; z-index: 1200; padding: 16px; overflow: auto;
@@ -168,7 +168,7 @@
   font-size: 1.3rem; line-height: 1; cursor: pointer;
 }
 .om .modal .close:hover { background: var(--ink); color: #fff; border-color: var(--ink); }
-
+ 
 .om .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin-bottom: 12px; }
 .om .form-grid .full { grid-column: 1 / -1; }
 .om .form-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -186,7 +186,7 @@
 .om #addItemRowBtn:hover { border-style: solid; border-color: var(--ink); color: var(--ink); background: var(--surface); }
 .om .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
 .om .modal-actions .btn { min-height: 46px; }
-
+ 
 /* conflicts table */
 .om .conflicts-table-wrap { max-height: 50vh; overflow: auto; border: 1px solid var(--rule); border-radius: 3px; margin-bottom: 12px; }
 .om .conflicts-table-wrap table { width: 100%; border-collapse: collapse; font-size: .84rem; }
@@ -197,7 +197,7 @@
 .om .conflict-actions .admin-btn { min-height: 34px; padding: 0 10px; border: 1px solid var(--ink); border-radius: 3px; background: transparent; font-size: .74rem; font-weight: 700; cursor: pointer; box-shadow: none; }
 .om .conflict-actions .admin-btn:hover { background: var(--ink); color: #fff; }
 .om .conflicts-lead { margin: 0 0 10px; font-size: .84rem; color: var(--ink-2); }
-
+ 
 /* ---------- Receipt ---------- */
 .om #receiptContent {
   position: relative; width: min(340px, 92vw); margin: 0 auto 10px; padding: 26px 22px 24px;
@@ -221,7 +221,7 @@
 .om .refund-note { margin: 8px 0; padding: 6px 8px; border: 1px solid var(--danger); color: var(--danger); }
 .om #closeReceiptModalBtn { display: block; width: 100%; margin-top: 12px; padding: 13px; background: var(--ink); color: #fff; border: 0; border-radius: 3px; font-family: var(--font-body); font-size: .8rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }
 .om #closeReceiptModalBtn:hover { background: var(--ink-2); }
-
+ 
 /* ---------- Narrow screens: stack and let the page scroll ---------- */
 @media (max-width: 700px) {
   .om .container { height: auto; min-height: 100dvh; }
@@ -233,7 +233,7 @@
   .om .form-grid { grid-template-columns: 1fr; }
   .om .sale-item-row { grid-template-columns: 56px 1fr 90px 34px; }
 }
-
+ 
 @media (prefers-reduced-motion: reduce) {
   .om *, .om *::before, .om *::after { transition: none !important; animation: none !important; }
 }
@@ -244,7 +244,7 @@
     <!-- === SIDEBAR === -->
     <aside class="sidebar">
       <h2 class="brand">🍃 Mintcha</h2>
-
+ 
       <div class="nav-section">
         <p class="section-title">Main Menu</p>
         <ul>
@@ -258,7 +258,7 @@
           <li><a href="coffee-traps.html">🧉 Coffee Traps</a></li>
         </ul>
       </div>
-
+ 
       <div class="nav-section">
         <p class="section-title">Account</p>
         <ul>
@@ -266,12 +266,12 @@
           <li><a href="sales-settlement.html">🧾 Sales Settlement</a></li>
         </ul>
       </div>
-
+ 
       <div class="nav-section">
         <p class="section-title">Logged In As</p>
         <p id="currentCashier" class="bold"></p>
       </div>
-
+ 
       <div class="nav-section">
         <p class="section-title">General</p>
         <ul>
@@ -279,13 +279,13 @@
         </ul>
       </div>
     </aside>
-
+ 
     <!-- === MAIN CONTENT === -->
     <section class="dashboard page">
       <header class="dashboard-header">
         <h1>Sales Overview</h1>
       </header>
-
+ 
       <!-- Filters -->
       <div class="filters-card">
         <div class="filter-field">
@@ -328,11 +328,11 @@
           <button type="button" class="btn btn-ghost" onclick="resetFilters()">Reset</button>
         </div>
       </div>
-
+ 
       <!-- Admin tools (populated by JS for admins) -->
       <div id="exportControls" class="export-controls"></div>
       <input type="file" id="importSalesInput" accept=".xlsx,.xls" hidden />
-
+ 
       <!-- Sales table -->
       <div class="table-card">
         <div class="table-wrap">
@@ -361,13 +361,13 @@
       </div>
     </section>
   </div>
-
+ 
   <!-- === Add Sale (manual entry) === -->
   <div id="addSaleModal" class="modal hidden">
     <div class="modal-content">
       <span id="closeAddSaleModal" class="close">&times;</span>
       <h3>Add sale (manual entry)</h3>
-
+ 
       <div class="form-grid">
         <div class="form-field full">
           <label for="saleDateTime">Date &amp; time</label>
@@ -426,7 +426,7 @@
           <input type="text" id="saleNote" />
         </div>
       </div>
-
+ 
       <span class="items-label">Items</span>
       <div id="saleItemsContainer">
         <div class="sale-item-row">
@@ -437,21 +437,21 @@
         </div>
       </div>
       <button type="button" id="addItemRowBtn">+ Add item</button>
-
+ 
       <div class="modal-actions">
         <button type="button" id="cancelManualSaleBtn" class="btn btn-ghost">Cancel</button>
         <button type="button" id="saveManualSaleBtn" class="btn btn-primary">Save sale</button>
       </div>
     </div>
   </div>
-
+ 
   <!-- === Import conflicts === -->
   <div id="conflictsModal" class="modal hidden">
     <div class="modal-content wide">
       <span id="closeConflictsModal" class="close">&times;</span>
       <h3>Review import conflicts (<span id="conflictsCount">0</span>)</h3>
       <p class="conflicts-lead">These Order IDs already exist locally with a different date. Pick which version to keep.</p>
-
+ 
       <div class="conflicts-table-wrap">
         <table>
           <thead>
@@ -460,25 +460,26 @@
           <tbody id="conflictsTableBody"></tbody>
         </table>
       </div>
-
+ 
       <div class="modal-actions">
         <button type="button" id="keepLocalAllBtn" class="btn btn-ghost">Keep local (all)</button>
         <button type="button" id="useImportedAllBtn" class="btn btn-primary">Use imported (all)</button>
       </div>
     </div>
   </div>
-
+ 
   <!-- === Receipt === -->
   <div id="receiptModal" class="modal hidden">
     <div id="receiptContent"></div>
   </div>
-
+ 
   <!-- === Scripts === -->
   <script src="js/common.js"></script>
   <!-- SheetJS for XLSX import. If your project already ships a local copy, point this at that instead. -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="js/sales-overview.js"></script>
-
+  <script src="js/receipt-share.js"></script>
+ 
   <script>
     // Show "Stock Usage" link only for admins
     if (localStorage.getItem("mintchaRole") === "admin") {
